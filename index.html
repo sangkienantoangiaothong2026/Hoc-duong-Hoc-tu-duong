@@ -1,1886 +1,390 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>HỌC ĐƯỜNG – HỌC TỪ ĐƯỜNG 3D | Mô Phỏng Pháp Luật &amp; Kỹ Năng Giao Thông An Toàn</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<style>
-  /* ================= DESIGN TOKENS & RESET ================= */
-  :root {
-    --bg-canvas: #0b1120;
-    --bg-surface: rgba(15, 23, 42, 0.88);
-    --bg-surface-solid: #111827;
-    --bg-card: rgba(30, 41, 59, 0.74);
-    --bg-card-hover: rgba(51, 65, 85, 0.88);
-    --border-subtle: rgba(148, 163, 184, 0.18);
-    --border-strong: rgba(148, 163, 184, 0.34);
-
-    --text-primary: #f8fafc;
-    --text-secondary: #cbd5e1;
-    --text-muted: #94a3b8;
-
-    --accent-primary: #38bdf8;
-    --accent-primary-glow: rgba(56, 189, 248, 0.35);
-    --accent-secondary: #f59e0b;
-    --accent-success: #10b981;
-    --accent-danger: #ef4444;
-    --accent-purple: #a855f7;
-
-    --level-primary: #10b981;
-    --level-secondary: #38bdf8;
-    --level-high: #f59e0b;
-
-    --radius-sm: 8px;
-    --radius-md: 12px;
-    --radius-lg: 18px;
-    --radius-xl: 24px;
-    --radius-pill: 999px;
-
-    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
-    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.58);
-
-    --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
-    --transition-fast: 160ms cubic-bezier(0.22, 1, 0.36, 1);
-    --transition-med: 280ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  html, body {
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    background: var(--bg-canvas);
-    color: var(--text-primary);
-    font-family: var(--font-sans);
-    font-size: 15px;
-    line-height: 1.5;
-    user-select: none;
-  }
-
-  ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-  ::-webkit-scrollbar-track {
-    background: rgba(15, 23, 42, 0.45);
-  }
-  ::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.32);
-    border-radius: var(--radius-pill);
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background: rgba(148, 163, 184, 0.52);
-  }
-
-  /* ================= 3D CANVAS CONTAINER ================= */
-  #scene-container {
-    position: fixed;
-    inset: 0;
-    z-index: 1;
-    cursor: grab;
-    touch-action: none;
-  }
-  #scene-container:active {
-    cursor: grabbing;
-  }
-  #scene-container canvas {
-    display: block;
-    width: 100%;
-    height: 100%;
-  }
-
-  .vignette-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 2;
-    pointer-events: none;
-    background:
-      radial-gradient(circle at center, transparent 58%, rgba(2, 6, 23, 0.58) 100%),
-      linear-gradient(to bottom, rgba(2, 6, 23, 0.55) 0%, transparent 18%, transparent 72%, rgba(2, 6, 23, 0.72) 100%);
-  }
-
-  /* ================= COMMON BUTTONS & BADGES ================= */
-  button, input, select, textarea {
-    font-family: var(--font-sans);
-  }
-
-  button {
-    border: none;
-    background: none;
-    color: inherit;
-    cursor: pointer;
-    transition: transform var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast), opacity var(--transition-fast);
-  }
-  button:active:not(:disabled) {
-    transform: scale(0.97);
-  }
-  button:disabled {
-    opacity: 0.42;
-    cursor: not-allowed;
-  }
-
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    padding: 9px 15px;
-    border-radius: var(--radius-md);
-    font-weight: 600;
-    font-size: 13.5px;
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-card);
-    backdrop-filter: blur(12px);
-    color: var(--text-primary);
-  }
-  .btn:hover:not(:disabled) {
-    background: var(--bg-card-hover);
-    border-color: var(--border-strong);
-  }
-
-  .btn-primary {
-    background: linear-gradient(135deg, #0284c7, #38bdf8);
-    border-color: rgba(125, 211, 252, 0.5);
-    color: #041220;
-    font-weight: 700;
-    box-shadow: 0 6px 20px var(--accent-primary-glow);
-  }
-  .btn-primary:hover:not(:disabled) {
-    filter: brightness(1.08);
-    box-shadow: 0 8px 26px rgba(56, 189, 248, 0.5);
-  }
-
-  .btn-success {
-    background: linear-gradient(135deg, #059669, #10b981);
-    border-color: rgba(110, 231, 183, 0.45);
-    color: #031912;
-    font-weight: 700;
-  }
-
-  .btn-danger {
-    background: rgba(239, 68, 68, 0.18);
-    border-color: rgba(239, 68, 68, 0.45);
-    color: #fca5a5;
-  }
-  .btn-danger:hover:not(:disabled) {
-    background: rgba(239, 68, 68, 0.3);
-  }
-
-  .btn-ghost {
-    background: rgba(15, 23, 42, 0.62);
-    border-color: var(--border-subtle);
-  }
-
-  .btn-pill {
-    border-radius: var(--radius-pill);
-    padding: 6px 13px;
-    font-size: 12.5px;
-  }
-
-  .badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 10px;
-    border-radius: var(--radius-pill);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-  }
-  .badge-primary-lvl {
-    background: rgba(16, 185, 129, 0.18);
-    color: #34d399;
-    border: 1px solid rgba(16, 185, 129, 0.35);
-  }
-  .badge-secondary-lvl {
-    background: rgba(56, 189, 248, 0.18);
-    color: #7dd3fc;
-    border: 1px solid rgba(56, 189, 248, 0.35);
-  }
-  .badge-high-lvl {
-    background: rgba(245, 158, 11, 0.18);
-    color: #fbbf24;
-    border: 1px solid rgba(245, 158, 11, 0.35);
-  }
-
-  /* ================= WELCOME SCREEN ================= */
-  #welcome-screen {
-    position: fixed;
-    inset: 0;
-    z-index: 30;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 18px;
-    background: radial-gradient(circle at 25% 20%, rgba(14, 165, 233, 0.18), transparent 45%),
-                radial-gradient(circle at 80% 80%, rgba(245, 158, 11, 0.14), transparent 45%),
-                rgba(2, 6, 23, 0.78);
-    backdrop-filter: blur(14px);
-    transition: opacity var(--transition-med), visibility var(--transition-med);
-  }
-  #welcome-screen.hidden {
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-  }
-
-  .welcome-card {
-    width: 100%;
-    max-width: 960px;
-    max-height: 92vh;
-    overflow-y: auto;
-    background: linear-gradient(160deg, rgba(15, 23, 42, 0.95), rgba(15, 23, 42, 0.86));
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-xl);
-    padding: 26px 30px;
-    box-shadow: var(--shadow-lg);
-  }
-
-  .welcome-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 14px;
-    margin-bottom: 20px;
-  }
-
-  .brand-kicker {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 11.5px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--accent-primary);
-    margin-bottom: 6px;
-  }
-
-  .welcome-title {
-    font-size: clamp(22px, 3.8vw, 34px);
-    font-weight: 800;
-    line-height: 1.18;
-    letter-spacing: -0.02em;
-    background: linear-gradient(90deg, #ffffff 0%, #bae6fd 55%, #fde68a 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-
-  .welcome-subtitle {
-    margin-top: 8px;
-    color: var(--text-secondary);
-    font-size: 14px;
-    max-width: 660px;
-  }
-
-  .welcome-top-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .level-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 14px;
-    margin-bottom: 20px;
-  }
-
-  .level-card {
-    position: relative;
-    text-align: left;
-    padding: 18px;
-    border-radius: var(--radius-lg);
-    background: rgba(30, 41, 59, 0.58);
-    border: 1.5px solid var(--border-subtle);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .level-card:hover {
-    background: rgba(30, 41, 59, 0.9);
-    border-color: var(--border-strong);
-    transform: translateY(-2px);
-  }
-  .level-card.selected[data-level="PRIMARY"] {
-    border-color: var(--level-primary);
-    box-shadow: 0 0 0 1px var(--level-primary), 0 10px 25px rgba(16, 185, 129, 0.18);
-  }
-  .level-card.selected[data-level="SECONDARY"] {
-    border-color: var(--level-secondary);
-    box-shadow: 0 0 0 1px var(--level-secondary), 0 10px 25px rgba(56, 189, 248, 0.18);
-  }
-  .level-card.selected[data-level="HIGH"] {
-    border-color: var(--level-high);
-    box-shadow: 0 0 0 1px var(--level-high), 0 10px 25px rgba(245, 158, 11, 0.18);
-  }
-
-  .level-card-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    gap: 6px;
-  }
-  .level-count {
-    font-family: var(--font-mono);
-    font-size: 11.5px;
-    font-weight: 700;
-    color: var(--text-muted);
-  }
-  .level-name {
-    font-size: 16.5px;
-    font-weight: 700;
-    color: var(--text-primary);
-  }
-  .level-desc {
-    font-size: 13px;
-    color: var(--text-secondary);
-    line-height: 1.45;
-  }
-
-  .welcome-footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    padding-top: 16px;
-    border-top: 1px solid var(--border-subtle);
-  }
-
-  .learner-inputs {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-    flex: 1;
-  }
-  .form-input, .form-select, .form-textarea {
-    padding: 9px 13px;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--border-strong);
-    background: rgba(15, 23, 42, 0.85);
-    color: var(--text-primary);
-    font-size: 13.5px;
-    outline: none;
-  }
-  .form-input:focus, .form-select:focus, .form-textarea:focus {
-    border-color: var(--accent-primary);
-    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
-  }
-
-  /* ================= ACTIVE SIMULATION HUD ================= */
-  #hud-layer {
-    position: fixed;
-    inset: 0;
-    z-index: 10;
-    pointer-events: none;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 12px 14px;
-    opacity: 0;
-    transition: opacity var(--transition-med);
-  }
-  #hud-layer.active {
-    opacity: 1;
-  }
-
-  .hud-interactive {
-    pointer-events: auto;
-  }
-
-  .hud-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .hud-cluster {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    background: var(--bg-surface);
-    backdrop-filter: blur(14px);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-lg);
-    padding: 5px 9px;
-    box-shadow: var(--shadow-sm);
-  }
-
-  .level-switcher {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-  }
-  .lvl-tab {
-    padding: 5px 10px;
-    border-radius: var(--radius-sm);
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--text-secondary);
-  }
-  .lvl-tab:hover {
-    background: rgba(148, 163, 184, 0.14);
-    color: var(--text-primary);
-  }
-  .lvl-tab.active[data-level="PRIMARY"] {
-    background: rgba(16, 185, 129, 0.22);
-    color: #34d399;
-  }
-  .lvl-tab.active[data-level="SECONDARY"] {
-    background: rgba(56, 189, 248, 0.22);
-    color: #7dd3fc;
-  }
-  .lvl-tab.active[data-level="HIGH"] {
-    background: rgba(245, 158, 11, 0.22);
-    color: #fbbf24;
-  }
-
-  .scenario-stepper {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .scenario-select {
-    background: rgba(30, 41, 59, 0.92);
-    color: var(--text-primary);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-sm);
-    padding: 5px 10px;
-    font-size: 12.5px;
-    font-weight: 600;
-    max-width: 250px;
-    outline: none;
-    cursor: pointer;
-  }
-
-  .stat-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 10px;
-    border-radius: var(--radius-pill);
-    background: rgba(30, 41, 59, 0.82);
-    border: 1px solid var(--border-subtle);
-    font-size: 12px;
-    font-weight: 700;
-    font-family: var(--font-mono);
-  }
-  .stat-pill .label {
-    font-family: var(--font-sans);
-    font-weight: 500;
-    color: var(--text-muted);
-    font-size: 11px;
-  }
-
-  .hud-secondary-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: 7px;
-  }
-
-  .cam-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 5px;
-    background: var(--bg-surface);
-    backdrop-filter: blur(12px);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    padding: 4px 8px;
-  }
-
-  .cam-btn, .toggle-chip {
-    padding: 5px 9px;
-    border-radius: var(--radius-sm);
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-secondary);
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    border: 1px solid transparent;
-  }
-  .cam-btn:hover, .toggle-chip:hover {
-    background: rgba(148, 163, 184, 0.14);
-    color: var(--text-primary);
-  }
-  .cam-btn.active {
-    background: rgba(56, 189, 248, 0.22);
-    color: #7dd3fc;
-    border-color: rgba(56, 189, 248, 0.4);
-  }
-  .toggle-chip.active {
-    background: rgba(245, 158, 11, 0.2);
-    color: #fcd34d;
-    border-color: rgba(245, 158, 11, 0.45);
-  }
-
-  .hud-bottom {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    gap: 12px;
-    align-items: end;
-  }
-
-  .scenario-panel, .choices-panel {
-    background: var(--bg-surface);
-    backdrop-filter: blur(16px);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-lg);
-    padding: 15px 18px;
-    box-shadow: var(--shadow-md);
-  }
-
-  .scenario-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 6px;
-  }
-  .scenario-code {
-    font-family: var(--font-mono);
-    font-size: 11.5px;
-    font-weight: 700;
-    color: var(--accent-primary);
-    background: rgba(56, 189, 248, 0.14);
-    padding: 2px 8px;
-    border-radius: var(--radius-sm);
-  }
-  .scenario-title {
-    font-size: 16.5px;
-    font-weight: 800;
-    color: var(--text-primary);
-    line-height: 1.3;
-  }
-  .scenario-desc {
-    margin-top: 6px;
-    font-size: 13px;
-    color: var(--text-secondary);
-    line-height: 1.48;
-  }
-  .scenario-hint {
-    margin-top: 8px;
-    font-size: 12px;
-    color: #fde68a;
-    background: rgba(245, 158, 11, 0.12);
-    border-left: 3px solid var(--accent-secondary);
-    padding: 6px 10px;
-    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  }
-
-  .choices-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-  }
-  .choices-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-
-  .choice-list {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-  }
-
-  .choice-btn {
-    width: 100%;
-    text-align: left;
-    padding: 10px 13px;
-    border-radius: var(--radius-md);
-    background: rgba(30, 41, 59, 0.78);
-    border: 1px solid var(--border-subtle);
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-primary);
-    line-height: 1.38;
-  }
-  .choice-btn:hover:not(:disabled) {
-    background: rgba(51, 65, 85, 0.95);
-    border-color: var(--accent-primary);
-    transform: translateX(3px);
-  }
-  .choice-key {
-    flex-shrink: 0;
-    width: 21px;
-    height: 21px;
-    border-radius: 6px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    background: rgba(148, 163, 184, 0.16);
-    color: var(--text-secondary);
-  }
-  .choice-btn.correct {
-    background: rgba(16, 185, 129, 0.22);
-    border-color: var(--accent-success);
-    color: #ecfdf5;
-  }
-  .choice-btn.correct .choice-key {
-    background: var(--accent-success);
-    color: #022c22;
-  }
-  .choice-btn.wrong {
-    background: rgba(239, 68, 68, 0.22);
-    border-color: var(--accent-danger);
-    color: #fef2f2;
-  }
-  .choice-btn.wrong .choice-key {
-    background: var(--accent-danger);
-    color: #ffffff;
-  }
-
-  .feedback-box {
-    display: none;
-    padding: 11px 13px;
-    border-radius: var(--radius-md);
-    font-size: 12.5px;
-    line-height: 1.48;
-    animation: fadeSlideUp 0.22s ease;
-  }
-  .feedback-box.show { display: block; }
-  .feedback-box.success {
-    background: rgba(16, 185, 129, 0.15);
-    border: 1px solid rgba(16, 185, 129, 0.45);
-    color: #d1fae5;
-  }
-  .feedback-box.error {
-    background: rgba(239, 68, 68, 0.15);
-    border: 1px solid rgba(239, 68, 68, 0.45);
-    color: #fee2e2;
-  }
-  .feedback-law {
-    margin-top: 5px;
-    font-size: 12px;
-    font-weight: 600;
-    color: #bae6fd;
-  }
-
-  .dock-actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  @keyframes fadeSlideUp {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  /* ================= OFFLINE LEGAL ASSISTANT DRAWER ("HỎI LUẬT") ================= */
-  .drawer-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 45;
-    background: rgba(2, 6, 23, 0.6);
-    backdrop-filter: blur(4px);
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity var(--transition-fast), visibility var(--transition-fast);
-  }
-  .drawer-backdrop.open {
-    opacity: 1;
-    visibility: visible;
-  }
-
-  #law-drawer {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: 100%;
-    max-width: 440px;
-    z-index: 50;
-    background: var(--bg-surface-solid);
-    border-left: 1px solid var(--border-strong);
-    box-shadow: var(--shadow-lg);
-    display: flex;
-    flex-direction: column;
-    transform: translateX(100%);
-    transition: transform var(--transition-med);
-  }
-  #law-drawer.open {
-    transform: translateX(0);
-  }
-
-  .drawer-header {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-subtle);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .drawer-title {
-    font-size: 16.5px;
-    font-weight: 800;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .drawer-sub {
-    font-size: 12px;
-    color: var(--text-muted);
-    margin-top: 2px;
-  }
-
-  .drawer-search-wrap {
-    padding: 12px 20px;
-    border-bottom: 1px solid var(--border-subtle);
-    background: rgba(15, 23, 42, 0.5);
-  }
-  .quick-topics {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 10px;
-  }
-  .topic-chip {
-    padding: 4px 10px;
-    border-radius: var(--radius-pill);
-    font-size: 11.5px;
-    font-weight: 600;
-    background: rgba(56, 189, 248, 0.12);
-    color: #7dd3fc;
-    border: 1px solid rgba(56, 189, 248, 0.25);
-  }
-  .topic-chip:hover {
-    background: rgba(56, 189, 248, 0.24);
-  }
-
-  .drawer-body {
-    flex: 1;
-    overflow-y: auto;
-    padding: 16px 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .law-item {
-    padding: 14px;
-    border-radius: var(--radius-md);
-    background: rgba(30, 41, 59, 0.65);
-    border: 1px solid var(--border-subtle);
-  }
-  .law-item-code {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--accent-secondary);
-  }
-  .law-item-title {
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--text-primary);
-    margin: 3px 0 6px;
-  }
-  .law-item-text {
-    font-size: 13px;
-    color: var(--text-secondary);
-    line-height: 1.5;
-  }
-
-  /* ================= MODALS (SIGNS, TEACHER, CERTIFICATE, CONFIRM) ================= */
-  .modal-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 60;
-    background: rgba(2, 6, 23, 0.78);
-    backdrop-filter: blur(8px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity var(--transition-fast), visibility var(--transition-fast);
-  }
-  .modal-backdrop.open {
-    opacity: 1;
-    visibility: visible;
-  }
-
-  #confirm-modal-backdrop {
-    z-index: 75;
-  }
-
-  .modal-card {
-    width: 100%;
-    max-width: 900px;
-    max-height: 90vh;
-    overflow-y: auto;
-    background: linear-gradient(155deg, #111827, #0b1120);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-xl);
-    padding: 24px 26px;
-    box-shadow: var(--shadow-lg);
-  }
-
-  .modal-card.narrow {
-    max-width: 440px;
-  }
-
-  .modal-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--border-subtle);
-    margin-bottom: 16px;
-  }
-  .modal-title {
-    font-size: 19px;
-    font-weight: 800;
-  }
-  .modal-sub {
-    font-size: 12.5px;
-    color: var(--text-muted);
-    margin-top: 2px;
-  }
-
-  /* Signs Library Grid */
-  .signs-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 16px;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .filter-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .filter-pill {
-    padding: 6px 12px;
-    border-radius: var(--radius-pill);
-    font-size: 12px;
-    font-weight: 700;
-    background: rgba(30, 41, 59, 0.75);
-    border: 1px solid var(--border-subtle);
-    color: var(--text-secondary);
-  }
-  .filter-pill.active {
-    background: rgba(56, 189, 248, 0.22);
-    border-color: var(--accent-primary);
-    color: #bae6fd;
-  }
-
-  .signs-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-    gap: 12px;
-  }
-  .sign-card {
-    background: rgba(30, 41, 59, 0.65);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-lg);
-    padding: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .sign-top {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .sign-svg-box {
-    width: 58px;
-    height: 58px;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(15, 23, 42, 0.7);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--border-subtle);
-  }
-  .sign-code {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--accent-secondary);
-  }
-  .sign-name {
-    font-size: 14px;
-    font-weight: 700;
-    line-height: 1.25;
-  }
-  .sign-desc {
-    font-size: 12.5px;
-    color: var(--text-secondary);
-    line-height: 1.45;
-  }
-
-  /* Teacher Console Styles */
-  .teacher-grid-top {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-    margin-bottom: 16px;
-  }
-  .teacher-kpi {
-    background: rgba(30, 41, 59, 0.65);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    padding: 12px 14px;
-  }
-  .teacher-kpi-val {
-    font-family: var(--font-mono);
-    font-size: 20px;
-    font-weight: 800;
-    color: var(--accent-primary);
-  }
-  .teacher-kpi-lbl {
-    font-size: 12px;
-    color: var(--text-muted);
-  }
-
-  .teacher-form-row {
-    display: grid;
-    grid-template-columns: 1.2fr 0.8fr auto auto;
-    gap: 8px;
-    margin-bottom: 14px;
-  }
-
-  .sync-box {
-    background: rgba(15, 23, 42, 0.75);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    padding: 12px 14px;
-    margin-bottom: 14px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-  }
-
-  .table-wrap {
-    width: 100%;
-    overflow-x: auto;
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    background: rgba(15, 23, 42, 0.6);
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12.5px;
-  }
-  th, td {
-    padding: 9px 11px;
-    text-align: left;
-    border-bottom: 1px solid var(--border-subtle);
-  }
-  th {
-    background: rgba(30, 41, 59, 0.9);
-    font-weight: 700;
-    color: var(--text-secondary);
-  }
-  tr:last-child td {
-    border-bottom: none;
-  }
-
-  /* Certificate Modal */
-  .cert-modal {
-    width: 100%;
-    max-width: 720px;
-    max-height: 90vh;
-    overflow-y: auto;
-    background: linear-gradient(155deg, #111827, #0b1120);
-    border: 1.5px solid rgba(251, 191, 36, 0.45);
-    border-radius: var(--radius-xl);
-    padding: 24px 26px;
-    box-shadow: var(--shadow-lg);
-  }
-  .cert-top-flex {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding-bottom: 18px;
-    border-bottom: 1px dashed var(--border-strong);
-  }
-  .cert-kicker {
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: #fbbf24;
-  }
-  .cert-title {
-    font-size: 22px;
-    font-weight: 800;
-    margin-top: 4px;
-  }
-  .cert-recipient {
-    font-size: 17px;
-    font-weight: 700;
-    color: var(--accent-primary);
-    margin-top: 6px;
-  }
-  .qr-box {
-    background: #ffffff;
-    padding: 8px;
-    border-radius: var(--radius-md);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    color: #0f172a;
-    font-size: 10px;
-    font-weight: 700;
-    font-family: var(--font-mono);
-  }
-
-  .cert-stats {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-    margin: 18px 0;
-  }
-  .cert-stat-box {
-    background: rgba(30, 41, 59, 0.65);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    padding: 12px;
-    text-align: center;
-  }
-  .cert-stat-val {
-    font-family: var(--font-mono);
-    font-size: 20px;
-    font-weight: 800;
-  }
-  .cert-stat-lbl {
-    font-size: 12px;
-    color: var(--text-muted);
-    margin-top: 2px;
-  }
-
-  .cert-level-progress {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-bottom: 20px;
-  }
-  .prog-row {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .prog-label-line {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12.5px;
-    font-weight: 600;
-  }
-  .prog-track {
-    height: 8px;
-    border-radius: var(--radius-pill);
-    background: rgba(30, 41, 59, 0.9);
-    overflow: hidden;
-  }
-  .prog-fill {
-    height: 100%;
-    border-radius: var(--radius-pill);
-    transition: width 0.35s ease;
-  }
-
-  /* Toast */
-  #toast {
-    position: fixed;
-    bottom: 22px;
-    left: 50%;
-    transform: translate(-50%, 16px);
-    z-index: 90;
-    background: rgba(15, 23, 42, 0.96);
-    border: 1px solid var(--border-strong);
-    color: var(--text-primary);
-    padding: 10px 18px;
-    border-radius: var(--radius-pill);
-    font-size: 13px;
-    font-weight: 600;
-    box-shadow: var(--shadow-md);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s ease, transform 0.2s ease;
-  }
-  #toast.show {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-
-  /* Print Styles */
-  @media print {
-    body > *:not(#cert-modal-backdrop) {
-      display: none !important;
-    }
-    #cert-modal-backdrop {
-      position: static !important;
-      opacity: 1 !important;
-      visibility: visible !important;
-      background: #ffffff !important;
-      padding: 0 !important;
-    }
-    .cert-modal {
-      box-shadow: none !important;
-      border: 2px solid #0f172a !important;
-      background: #ffffff !important;
-      color: #0f172a !important;
-      max-height: none !important;
-    }
-    .cert-stat-box, .prog-track {
-      background: #f1f5f9 !important;
-      color: #0f172a !important;
-    }
-    .cert-stat-val, .cert-title, .cert-recipient, .prog-label-line span {
-      color: #0f172a !important;
-    }
-    .cert-actions-bar {
-      display: none !important;
-    }
-  }
-
-  /* Responsive */
-  @media (max-width: 960px) {
-    .level-grid { grid-template-columns: 1fr; }
-    .hud-bottom { grid-template-columns: 1fr; gap: 10px; }
-    .scenario-panel { padding: 12px 14px; }
-    .scenario-desc { display: none; }
-    .choices-panel { padding: 12px 14px; }
-    .teacher-grid-top { grid-template-columns: 1fr; }
-    .teacher-form-row { grid-template-columns: 1fr; }
-  }
-
-  @media (max-width: 640px) {
-    .welcome-card { padding: 18px 16px; }
-    #hud-layer { padding: 9px; }
-    .scenario-select { max-width: 155px; font-size: 12px; }
-    .cert-stats { grid-template-columns: 1fr; }
-    .choice-btn { padding: 9px 11px; font-size: 12.5px; }
-  }
-</style>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+    <title>HỌC ĐƯỜNG - HỌC TỪ ĐƯỜNG 3D | Mô Phỏng Pháp Luật & Kỹ Năng Giao Thông An Toàn</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+    <style>
+        :root {
+            color-scheme: dark;
+        }
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background: #0b1120;
+            font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            color: #f8fafc;
+            overscroll-behavior: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            touch-action: none;
+            background: radial-gradient(circle at 50% 30%, #1e293b 0%, #0b1120 100%);
+        }
+        #canvas-container canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+        .glass {
+            background: rgba(15, 23, 42, 0.86);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        .glass-strong {
+            background: rgba(10, 15, 29, 0.94);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+        }
+        .scroll-area {
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+        }
+        .scroll-area::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .scroll-area::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.35);
+            border-radius: 999px;
+        }
+        .scroll-area::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .callout-pill {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            pointer-events: none;
+            white-space: nowrap;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.32);
+            transition: opacity 0.15s ease;
+            z-index: 5;
+        }
+        .callout-RED { background: rgba(220, 38, 38, 0.92); color: #fff; }
+        .callout-GREEN { background: rgba(5, 150, 105, 0.92); color: #fff; }
+        .callout-BLUE { background: rgba(2, 132, 199, 0.92); color: #fff; }
+        .callout-AMBER { background: rgba(217, 119, 6, 0.94); color: #fff; }
+        .grade-card {
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .grade-card.selected {
+            border-color: #34d399;
+            background: rgba(16, 185, 129, 0.16);
+            box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.35);
+        }
+        .grade-card:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+            outline: 2px solid #34d399;
+            outline-offset: 2px;
+        }
+        input, select, textarea {
+            user-select: text !important;
+            -webkit-user-select: text !important;
+        }
+        @media (max-width: 768px) {
+            input, select, textarea {
+                font-size: 16px !important;
+            }
+            .callout-pill {
+                font-size: 10px;
+                padding: 3px 8px;
+                max-width: 190px;
+                white-space: normal;
+                text-align: center;
+                line-height: 1.2;
+            }
+        }
+        @media (max-height: 540px) and (orientation: landscape) {
+            #scenario-panel, #feedback-panel {
+                max-width: 440px;
+                left: 12px;
+                right: auto;
+                transform: none;
+            }
+        }
+        @media print {
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            body {
+                overflow: visible !important;
+                height: auto !important;
+                background: #ffffff !important;
+                color: #0f172a !important;
+            }
+            #canvas-container, #callout-layer, #welcome-screen, #hud-bar, #scenario-panel, #feedback-panel, #teacher-modal, #ai-drawer, #toast-msg, .no-print {
+                display: none !important;
+            }
+            #summary-screen {
+                position: static !important;
+                background: #ffffff !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                display: block !important;
+            }
+            #certificate-card {
+                box-shadow: none !important;
+                border: 3px solid #0f766e !important;
+                page-break-inside: avoid;
+                margin: 0 auto !important;
+            }
+            #sum-review-wrapper, #sum-stats-wrapper {
+                display: none !important;
+            }
+        }
+    </style>
 </head>
 <body>
-
-  <!-- 3D Three.js Canvas Container -->
-  <div id="scene-container" aria-label="Mô phỏng giao thông 3D"></div>
-  <div class="vignette-overlay"></div>
-
-  <!-- ================= WELCOME SCREEN ================= -->
-  <section id="welcome-screen" aria-labelledby="welcome-heading">
-    <div class="welcome-card">
-      <div class="welcome-header">
-        <div>
-          <div class="brand-kicker">
-            <span>🚦</span> Mô Phỏng Pháp Luật &amp; Kỹ Năng Giao Thông An Toàn 3D
-          </div>
-          <h1 id="welcome-heading" class="welcome-title">HỌC ĐƯỜNG – HỌC TỪ ĐƯỜNG 3D</h1>
-          <p class="welcome-subtitle">
-            Hệ thống mô phỏng giao thông tương tác 3D với 90 tình huống phân tầng (Tiểu học, THCS, THPT), thư viện biển báo Việt Nam, trợ lý Hỏi luật ngoại tuyến, chứng nhận điện tử và bảng quản lý giáo viên.
-          </p>
+    <!-- NỀN 3D WEBGL -->
+    <div id="canvas-container" aria-label="Bối cảnh giao thông 3D tương tác">
+        <div id="webgl-fallback" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900">
+            <div class="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center mb-3 text-emerald-300 text-3xl">
+                <i class="fa-solid fa-road"></i>
+            </div>
+            <h3 class="text-base font-bold text-white mb-1">Chế độ mô phỏng 2D dự phòng</h3>
+            <p id="webgl-fallback-desc" class="text-xs text-slate-300 max-w-md leading-relaxed">
+                Thiết bị hoặc trình duyệt hiện chưa hỗ trợ WebGL 3D (hoặc đã tạm mất ngữ cảnh đồ họa). Bạn vẫn có thể trả lời đầy đủ 30 tình huống, xem phân tích pháp luật, tra cứu Biển báo/Trợ lý Luật và nhận Chứng nhận số bình thường.
+            </p>
         </div>
-        <div class="welcome-top-actions">
-          <button type="button" class="btn btn-ghost" id="btn-open-signs-welcome">
-            <span>🛑</span> Biển báo
-          </button>
-          <button type="button" class="btn btn-ghost" id="btn-open-law-welcome">
-            <span>📘</span> Hỏi luật
-          </button>
-          <button type="button" class="btn btn-ghost" id="btn-open-teacher-welcome">
-            <span>👩‍🏫</span> Giáo viên
-          </button>
-        </div>
-      </div>
-
-      <!-- 3 Level Cards -->
-      <div class="level-grid" role="radiogroup" aria-label="Chọn cấp học">
-        <button type="button" class="level-card selected" data-level="PRIMARY" role="radio" aria-checked="true">
-          <div class="level-card-top">
-            <span class="badge badge-primary-lvl">Tiểu học</span>
-            <span class="level-count">20 tình huống · TH-1 → TH-20</span>
-          </div>
-          <div class="level-name">Đi bộ &amp; Qua đường an toàn</div>
-          <p class="level-desc">
-            Sang đường đúng vạch kẻ, quan sát đèn tín hiệu, tránh điểm mù xe lớn và giữ an toàn quanh cổng trường.
-          </p>
-        </button>
-
-        <button type="button" class="level-card" data-level="SECONDARY" role="radio" aria-checked="false">
-          <div class="level-card-top">
-            <span class="badge badge-secondary-lvl">THCS</span>
-            <span class="level-count">30 tình huống · THCS-1 → THCS-30</span>
-          </div>
-          <div class="level-name">Xe đạp, Xe đạp điện &amp; Đường phố</div>
-          <p class="level-desc">
-            Nhường đường tại ngã tư, đi đúng làn đường, xử lý xe khuất tầm nhìn, mưa trơn và không dàn hàng ngang.
-          </p>
-        </button>
-
-        <button type="button" class="level-card" data-level="HIGH" role="radio" aria-checked="false">
-          <div class="level-card-top">
-            <span class="badge badge-high-lvl">THPT</span>
-            <span class="level-count">40 tình huống · THPT-1 → THPT-40</span>
-          </div>
-          <div class="level-name">Xe máy dưới 50cc &amp; Giao thông phức tạp</div>
-          <p class="level-desc">
-            Kiểm soát tốc độ, giữ khoảng cách an toàn, nhận diện điểm mù xe tải/xe buýt, vòng xuyến và tình huống khẩn cấp.
-          </p>
-        </button>
-      </div>
-
-      <!-- Learner Info + Actions -->
-      <div class="welcome-footer">
-        <div class="learner-inputs">
-          <input
-            type="text"
-            id="learner-name-input"
-            class="form-input"
-            style="max-width:220px;"
-            placeholder="Họ và tên học sinh..."
-            maxlength="60"
-          >
-          <input
-            type="text"
-            id="learner-class-input"
-            class="form-input"
-            style="max-width:140px;"
-            placeholder="Lớp (VD: 8A2)..."
-            maxlength="20"
-          >
-        </div>
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-ghost" id="btn-open-cert-welcome">
-            <span>🏅</span> Chứng nhận
-          </button>
-          <button type="button" class="btn btn-primary" id="btn-start-sim" style="padding:10px 20px; font-size:14.5px;">
-            <span>▶</span> Bắt đầu trải nghiệm
-          </button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ================= ACTIVE SIMULATION HUD ================= -->
-  <div id="hud-layer" aria-live="polite">
-    <div>
-      <div class="hud-top">
-        <div class="hud-cluster hud-interactive">
-          <button type="button" class="btn btn-pill btn-ghost" id="btn-home" title="Về màn hình chính">
-            <span>🏠</span> Trang chủ
-          </button>
-          <div class="level-switcher" role="tablist" aria-label="Chuyển cấp độ">
-            <button type="button" class="lvl-tab active" data-level="PRIMARY">Tiểu học</button>
-            <button type="button" class="lvl-tab" data-level="SECONDARY">THCS</button>
-            <button type="button" class="lvl-tab" data-level="HIGH">THPT</button>
-          </div>
-        </div>
-
-        <div class="hud-cluster hud-interactive scenario-stepper">
-          <button type="button" class="btn btn-pill btn-ghost" id="btn-prev-scenario" title="Tình huống trước">◀</button>
-          <select id="scenario-select" class="scenario-select" aria-label="Chọn tình huống"></select>
-          <button type="button" class="btn btn-pill btn-ghost" id="btn-next-scenario" title="Tình huống tiếp theo">▶</button>
-        </div>
-
-        <div class="hud-cluster hud-interactive">
-          <div class="stat-pill">
-            <span class="label">Điểm</span>
-            <span id="hud-score">0</span>
-          </div>
-          <div class="stat-pill">
-            <span class="label">Xong</span>
-            <span id="hud-completed">0/90</span>
-          </div>
-          <button type="button" class="btn btn-pill" id="btn-open-signs-hud">
-            <span>🛑</span> Biển báo
-          </button>
-          <button type="button" class="btn btn-pill" id="btn-open-law-hud">
-            <span>📘</span> Hỏi luật
-          </button>
-          <button type="button" class="btn btn-pill" id="btn-open-teacher-hud">
-            <span>👩‍🏫</span> Giáo viên
-          </button>
-          <button type="button" class="btn btn-pill" id="btn-open-cert-hud" title="Xem chứng nhận & tổng kết">
-            <span>🏅</span> Chứng nhận
-          </button>
-        </div>
-      </div>
-
-      <!-- Camera & Scene Toggles Row -->
-      <div class="hud-secondary-row">
-        <div class="cam-bar hud-interactive" role="group" aria-label="Chế độ camera 3D">
-          <span style="font-size:11px; font-weight:700; color:var(--text-muted); padding:0 4px;">CAMERA:</span>
-          <button type="button" class="cam-btn active" data-cam="SCENARIO">🎯 SCENARIO</button>
-          <button type="button" class="cam-btn" data-cam="OVERVIEW">🌐 OVERVIEW</button>
-          <button type="button" class="cam-btn" data-cam="DRIVER">🚗 DRIVER</button>
-        </div>
-
-        <div class="cam-bar hud-interactive" role="group" aria-label="Tùy chọn hiển thị 3D">
-          <button type="button" class="toggle-chip" id="btn-toggle-blindspot" title="Hiển thị vùng điểm mù phương tiện lớn">
-            <span>👁️</span> Điểm mù
-          </button>
-          <button type="button" class="toggle-chip" id="btn-toggle-lowpoly" title="Chuyển đổi phong cách đồ họa Low-Poly">
-            <span>🧊</span> Low-poly
-          </button>
-          <button type="button" class="toggle-chip active" id="btn-toggle-sound" title="Bật/Tắt âm thanh mô phỏng">
-            <span>🔊</span> Âm thanh
-          </button>
-          <button type="button" class="cam-btn" id="btn-reset-view" title="Đặt lại góc nhìn">
-            <span>↺</span> Đặt lại góc
-          </button>
-        </div>
-      </div>
     </div>
 
-    <!-- Bottom Scenario & Decision Dock -->
-    <div class="hud-bottom">
-      <div class="scenario-panel hud-interactive">
-        <div class="scenario-meta">
-          <span class="scenario-code" id="sc-code">TH-1</span>
-          <span class="badge badge-primary-lvl" id="sc-level-badge">Tiểu học</span>
-          <span style="font-size:12px; color:var(--text-muted);" id="sc-index-label">Tình huống 1 / 20</span>
-        </div>
-        <h2 class="scenario-title" id="sc-title">Đang tải tình huống...</h2>
-        <p class="scenario-desc" id="sc-desc"></p>
-        <div class="scenario-hint" id="sc-hint"></div>
-      </div>
+    <!-- LỚP NHÃN CHÚ THÍCH 3D NỔI -->
+    <div id="callout-layer" class="hidden fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
 
-      <div class="choices-panel hud-interactive">
-        <div class="choices-header">
-          <span>Chọn hành động an toàn</span>
-          <span id="sc-status-tag" style="color:var(--accent-primary);">Chưa trả lời</span>
-        </div>
-
-        <div class="choice-list" id="choice-list"></div>
-
-        <div class="feedback-box" id="feedback-box">
-          <div id="feedback-text"></div>
-          <div class="feedback-law" id="feedback-law"></div>
-        </div>
-
-        <div class="dock-actions">
-          <button type="button" class="btn btn-ghost btn-pill" id="btn-retry-scenario">
-            <span>↻</span> Thử lại tình huống
-          </button>
-          <button type="button" class="btn btn-primary btn-pill" id="btn-advance-scenario">
-            Tình huống kế tiếp <span>→</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ================= OFFLINE LEGAL ASSISTANT DRAWER ("HỎI LUẬT") ================= -->
-  <div class="drawer-backdrop" id="law-backdrop"></div>
-  <aside id="law-drawer" aria-label="Trợ lý hỏi luật giao thông ngoại tuyến">
-    <div class="drawer-header">
-      <div>
-        <div class="drawer-title"><span>📘</span> Hỏi luật Giao thông</div>
-        <div class="drawer-sub">Cẩm nang quy tắc &amp; an toàn đường bộ (Hoạt động ngoại tuyến)</div>
-      </div>
-      <button type="button" class="btn btn-ghost btn-pill" id="btn-close-law">✕</button>
+    <!-- THÔNG BÁO TOAST -->
+    <div id="toast-msg" role="status" aria-live="polite" class="fixed top-16 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-4 z-[80] hidden pointer-events-none px-4 py-2.5 rounded-xl bg-slate-900/95 border border-emerald-400/40 text-emerald-200 text-xs font-semibold shadow-2xl flex items-center gap-2 max-w-[92vw]">
+        <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400 shrink-0"></i>
+        <span></span>
     </div>
 
-    <div class="drawer-search-wrap">
-      <input
-        type="text"
-        id="law-search-input"
-        class="form-input"
-        style="width:100%;"
-        placeholder="Tìm từ khóa: qua đường, mũ bảo hiểm, điểm mù, nhường, tốc độ..."
-      >
-      <div class="quick-topics" id="law-topic-chips">
-        <button type="button" class="topic-chip" data-query="qua đường">Qua đường</button>
-        <button type="button" class="topic-chip" data-query="mũ bảo hiểm">Mũ bảo hiểm</button>
-        <button type="button" class="topic-chip" data-query="điểm mù">Điểm mù</button>
-        <button type="button" class="topic-chip" data-query="nhường">Nhường đường</button>
-        <button type="button" class="topic-chip" data-query="tốc độ">Tốc độ &amp; Khoảng cách</button>
-      </div>
+    <!-- MÀN HÌNH CHÀO & CHỌN CẤP HỌC -->
+    <div id="welcome-screen" class="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-5 bg-slate-950/60 backdrop-blur-[3px] scroll-area">
+        <div class="w-full max-w-3xl glass-strong rounded-3xl p-4 sm:p-7 shadow-2xl border border-emerald-500/25 my-auto">
+            <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-bold uppercase tracking-wider mb-2">
+                        <i class="fa-solid fa-shield-halved"></i>
+                        Chủ đề 3 • Sáng kiến ATGT Việt Nam 2026
+                    </div>
+                    <h1 class="text-xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight">
+                        HỌC ĐƯỜNG – <span class="text-emerald-400">HỌC TỪ ĐƯỜNG 3D</span>
+                    </h1>
+                    <p class="text-xs sm:text-sm text-slate-300 mt-1">
+                        Mô phỏng tình huống pháp luật & kỹ năng giao thông an toàn theo <strong>VBHN 55/VBHN-VPQH</strong>, <strong>Luật 118/2025/QH15</strong> & <strong>NĐ 238/2026/NĐ-CP</strong>
+                    </p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="openTeacherDashboard()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-xs font-semibold text-cyan-300 flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-table"></i>
+                        <span>Bảng Tính (<span id="welcome-record-count">0</span>)</span>
+                    </button>
+                    <button type="button" onclick="toggleAIDrawer(true, 'chat')" class="px-3 py-2 rounded-xl bg-indigo-600/80 hover:bg-indigo-500 border border-indigo-400/40 text-xs font-semibold text-white flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-scale-balanced"></i>
+                        <span class="hidden sm:inline">Hỏi Luật</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Thông tin học sinh tối giản -->
+            <form id="welcome-form" onsubmit="event.preventDefault(); startSimulation();">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 mb-4">
+                    <div>
+                        <label for="input-name" class="block text-[11px] font-semibold text-slate-300 mb-1">Họ và tên <span class="text-rose-400">*</span></label>
+                        <input id="input-name" type="text" maxlength="80" autocomplete="off" placeholder="VD: Nguyễn Minh Anh" class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-emerald-400 focus:outline-none text-sm text-white placeholder-slate-500" />
+                    </div>
+                    <div>
+                        <label for="input-class" class="block text-[11px] font-semibold text-slate-300 mb-1">Lớp <span class="text-rose-400">*</span></label>
+                        <input id="input-class" type="text" maxlength="30" autocomplete="off" placeholder="VD: 11A2" class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-emerald-400 focus:outline-none text-sm text-white placeholder-slate-500" />
+                    </div>
+                    <div>
+                        <label for="input-school" class="block text-[11px] font-semibold text-slate-300 mb-1">Trường học</label>
+                        <input id="input-school" type="text" maxlength="100" autocomplete="off" placeholder="VD: THPT Chu Văn An" class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-emerald-400 focus:outline-none text-sm text-white placeholder-slate-500" />
+                    </div>
+                </div>
+
+                <!-- Chọn cấp học -->
+                <div class="mb-4">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Chọn bộ tình huống theo cấp học</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <button type="button" id="grade-card-PRIMARY" onclick="selectGrade('PRIMARY')" class="grade-card text-left p-3.5 rounded-2xl bg-slate-900/80 border border-slate-700">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">TIỂU HỌC</span>
+                                <span class="text-xs font-bold text-amber-300">5 tình huống</span>
+                            </div>
+                            <p class="text-xs font-bold text-white">Lớp 1 – Lớp 5</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Đi bộ, điểm mù xe đưa đón, mũ bảo hiểm, CSGT & ghế an toàn trẻ em.</p>
+                        </button>
+
+                        <button type="button" id="grade-card-SECONDARY" onclick="selectGrade('SECONDARY')" class="grade-card text-left p-3.5 rounded-2xl bg-slate-900/80 border border-slate-700">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">THCS</span>
+                                <span class="text-xs font-bold text-cyan-300">10 tình huống</span>
+                            </div>
+                            <p class="text-xs font-bold text-white">Lớp 6 – Lớp 9</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Xe đạp điện, ngõ khuất, rẽ trái, đèn vàng, đường sắt 5m, vòng xuyến.</p>
+                        </button>
+
+                        <button type="button" id="grade-card-HIGH" onclick="selectGrade('HIGH')" class="grade-card selected text-left p-3.5 rounded-2xl bg-slate-900/80 border border-slate-700">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">THPT</span>
+                                <span class="text-xs font-bold text-emerald-300">15 tình huống</span>
+                            </div>
+                            <p class="text-xs font-bold text-white">Lớp 10 – Lớp 12</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Bẫy nâng cao: container mở cua, cứu thương, cồn 0, giao xe, ngập nước, 115.</p>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tùy chọn cấu hình & bảo mật -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 px-3 py-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                    <label class="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer select-none">
+                        <input id="toggle-lowpoly" type="checkbox" onchange="toggleLowPolyMode(this.checked)" class="w-4 h-4 accent-emerald-500 rounded" />
+                        <span><strong>Chế độ Đồ họa tiết kiệm (Low-Poly)</strong> — mượt trên điện thoại yếu / phòng máy</span>
+                    </label>
+                    <span class="text-[10px] text-emerald-300/90 flex items-center gap-1.5">
+                        <i class="fa-solid fa-lock"></i>
+                        Chỉ lưu Họ tên, Lớp, Trường (không thu SĐT/địa chỉ)
+                    </span>
+                </div>
+
+                <div id="welcome-error" role="alert" class="hidden mb-3 px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs font-semibold"></div>
+
+                <button id="btn-start" type="submit" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 transition active:scale-[0.99]">
+                    <i class="fa-solid fa-play"></i>
+                    <span>BẮT ĐẦU MÔ PHỎNG 3D</span>
+                </button>
+            </form>
+            <p class="hidden sm:block text-center text-[10px] text-slate-400 mt-3">
+                Mẹo bàn phím: Kéo chuột/chạm để xoay góc nhìn 3D • Phím <strong>A / B / C</strong> hoặc <strong>1 / 2 / 3</strong> để chọn đáp án • <strong>Enter</strong> chuyển câu
+            </p>
+        </div>
     </div>
 
-    <div class="drawer-body" id="law-results"></div>
-  </aside>
+    <!-- THANH ĐIỀU KHIỂN TRÊN CÙNG (HUD) -->
+    <div id="hud-bar" class="hidden fixed top-0 left-0 right-0 z-30 p-2 sm:p-3 pointer-events-none">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-2 glass rounded-2xl px-2.5 py-2 sm:px-3.5 sm:py-2 pointer-events-auto shadow-xl">
+            <!-- Trái: Home + Cấp học + Tiến độ -->
+            <div class="flex items-center gap-2 min-w-0">
+                <button type="button" onclick="returnToWelcomeScreen()" title="Về màn hình chính" aria-label="Về màn hình chính" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 flex items-center justify-center text-slate-200 text-xs shrink-0">
+                    <i class="fa-solid fa-house"></i>
+                </button>
+                <span id="hud-grade-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0"></span>
+                <div id="hud-progress-desktop" class="hidden lg:flex items-center gap-1.5"></div>
+                <span id="hud-progress-mobile" class="lg:hidden px-2 py-1 rounded-lg bg-slate-900/90 border border-slate-700 text-xs font-bold text-emerald-300 whitespace-nowrap">1/15</span>
+            </div>
 
-  <!-- ================= SIGNS LIBRARY MODAL ("BIỂN BÁO") ================= -->
-  <div class="modal-backdrop" id="signs-modal-backdrop" aria-hidden="true">
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="signs-modal-title">
-      <div class="modal-head">
-        <div>
-          <h2 class="modal-title" id="signs-modal-title">🛑 Thư viện Biển báo Giao thông Việt Nam</h2>
-          <p class="modal-sub">Tra cứu nhanh nhóm biển báo cấm, nguy hiểm, hiệu lệnh, chỉ dẫn và phụ</p>
+            <!-- Giữa: Điểm -->
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-900/90 border border-emerald-500/30 shrink-0">
+                <i class="fa-solid fa-star text-amber-400 text-xs"></i>
+                <span id="hud-score" class="text-xs sm:text-sm font-extrabold text-white">0</span>
+                <span class="text-[10px] text-slate-400 font-semibold">điểm</span>
+            </div>
+
+            <!-- Phải: Desktop full buttons -->
+            <div class="hidden lg:flex items-center gap-1.5">
+                <div class="flex items-center rounded-xl bg-slate-900/90 border border-slate-700 p-0.5">
+                    <button id="hud-cam-SCENARIO" type="button" onclick="setCameraMode('SCENARIO')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition">Tình huống</button>
+                    <button id="hud-cam-OVERVIEW" type="button" onclick="setCameraMode('OVERVIEW')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition">Toàn cảnh</button>
+                    <button id="hud-cam-DRIVER" type="button" onclick="setCameraMode('DRIVER')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition">Góc lái xe</button>
+                </div>
+                <button id="hud-blind-btn" type="button" onclick="toggleBlindSpot()" class="px-2.5 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[11px] font-bold flex items-center gap-1 transition">
+                    <i class="fa-solid fa-eye"></i>
+                    <span>Điểm mù</span>
+                </button>
+                <button type="button" onclick="toggleSound()" title="Bật/tắt âm thanh" aria-label="Bật hoặc tắt âm thanh" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 flex items-center justify-center text-slate-200 text-xs">
+                    <i id="hud-sound-icon" class="fa-solid fa-volume-high"></i>
+                </button>
+                <button type="button" onclick="toggleAIDrawer(true, 'chat')" class="px-2.5 py-1.5 rounded-xl bg-indigo-600/85 hover:bg-indigo-500 text-white text-[11px] font-bold flex items-center gap-1">
+                    <i class="fa-solid fa-scale-balanced"></i>
+                    <span>Hỏi luật</span>
+                </button>
+                <button type="button" onclick="openTeacherDashboard()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-cyan-300 text-[11px] font-bold flex items-center gap-1">
+                    <i class="fa-solid fa-table"></i>
+                    <span>Bảng tính</span>
+                </button>
+            </div>
+
+            <!-- Phải: Mobile gọn 1 dòng -->
+            <div class="flex lg:hidden items-center gap-1.5">
+                <button type="button" onclick="toggleAIDrawer(true, 'chat')" aria-label="Hỏi luật" class="px-2.5 py-1.5 rounded-xl bg-indigo-600/85 text-white text-[11px] font-bold flex items-center gap-1">
+                    <i class="fa-solid fa-scale-balanced"></i>
+                    <span class="hidden sm:inline">Luật</span>
+                </button>
+                <button id="hud-mobile-menu-btn" type="button" onclick="toggleMobileMenu()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-600/60 text-slate-100 text-[11px] font-bold flex items-center gap-1">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>Tiện ích</span>
+                </button>
+            </div>
         </div>
-        <button type="button" class="btn btn-ghost btn-pill" id="btn-close-signs">✕</button>
-      </div>
 
-      <div class="signs-toolbar">
-        <div class="filter-pills" id="sign-category-pills">
-          <button type="button" class="filter-pill active" data-cat="ALL">Tất cả</button>
-          <button type="button" class="filter-pill" data-cat="PROHIBITORY">Biển báo cấm</button>
-          <button type="button" class="filter-pill" data-cat="WARNING">Biển nguy hiểm</button>
-          <button type="button" class="filter-pill" data-cat="MANDATORY">Biển hiệu lệnh</button>
-          <button type="button" class="filter-pill" data-cat="GUIDE">Biển chỉ dẫn</button>
+        <!-- Menu thả xuống trên điện thoại / máy tính bảng -->
+        <div id="hud-mobile-menu" class="hidden lg:hidden mt-2 max-w-sm ml-auto glass-strong rounded-2xl p-3 pointer-events-auto shadow-2xl space-y-2.5">
+            <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" onclick="setCameraMode('SCENARIO'); toggleMobileMenu(false);" class="py-1.5 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-100">Tình huống</button>
+                <button type="button" onclick="setCameraMode('OVERVIEW'); toggleMobileMenu(false);" class="py-1.5 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-100">Toàn cảnh</button>
+                <button type="button" onclick="setCameraMode('DRIVER'); toggleMobileMenu(false);" class="py-1.5 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-100">Góc lái xe</button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" onclick="zoomCamera(-2.5)" class="py-1.5 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-100"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Phóng to</button>
+                <button type="button" onclick="zoomCamera(2.5)" class="py-1.5 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-100"><i class="fa-solid fa-magnifying-glass-minus mr-1"></i>Thu nhỏ</button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" onclick="toggleBlindSpot()" class="py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/30 text-[11px] font-bold text-rose-200"><i class="fa-solid fa-eye mr-1"></i><span id="hud-menu-blind-label">Điểm mù: Bật</span></button>
+                <button type="button" onclick="toggleSound()" class="py-1.5 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-100"><i id="hud-sound-icon-m" class="fa-solid fa-volume-high mr-1"></i><span id="hud-sound-label-m">Âm thanh: Bật</span></button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" onclick="toggleLowPolyMode(!AppState.lowPoly)" class="py-1.5 rounded-xl bg-slate-800 text-[11px] font-bold text-amber-300"><i class="fa-solid fa-bolt mr-1"></i><span id="hud-menu-lowpoly-label">Low-Poly: Tắt</span></button>
+                <button type="button" onclick="openTeacherDashboard(); toggleMobileMenu(false);" class="py-1.5 rounded-xl bg-cyan-500/20 border border-cyan-400/30 text-[11px] font-bold text-cyan-200"><i class="fa-solid fa-table mr-1"></i>Bảng tính</button>
+            </div>
+            <button type="button" onclick="toggleAIDrawer(true, 'signs'); toggleMobileMenu(false);" class="w-full py-1.5 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-[11px] font-bold text-indigo-200">
+                <i class="fa-solid fa-diamond-turn-right mr-1"></i>Tra cứu biển báo chuẩn
+            </button>
         </div>
-        <input
-          type="text"
-          id="sign-search-input"
-          class="form-input"
-          style="min-width:220px;"
-          placeholder="Tìm mã hoặc tên biển báo..."
-        >
-      </div>
-
-      <div class="signs-grid" id="signs-grid"></div>
     </div>
-  </div>
 
-  <!-- ================= TEACHER CONSOLE MODAL ("GIÁO VIÊN") ================= -->
-  <div class="modal-backdrop" id="teacher-modal-backdrop" aria-hidden="true">
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="teacher-modal-title">
-      <div class="modal-head">
-        <div>
-          <h2 class="modal-title" id="teacher-modal-title">👩‍🏫 Bảng Tính &amp; Quản Lý Giáo Viên</h2>
-          <p class="modal-sub">Ghi nhận kết quả học sinh trên trình duyệt, xuất tệp CSV và đồng bộ Google Apps Script</p>
+    <!-- KHUNG CÂU HỎI TÌNH HUỐNG -->
+    <div id="scenario-panel" class="hidden fixed bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-16px)] sm:w-[calc(100%-32px)] max-w-3xl z-20 glass-strong rounded-2xl shadow-2xl border border-slate-600/50 overflow-hidden">
+        <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-900/75 border-b border-slate-700/70">
+            <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                <span id="sc-id-badge" class="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold"></span>
+                <span id="sc-law-badge" class="px-2 py-0.5 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-300 text-[10px] font-bold truncate max-w-[210px] sm:max-w-none"></span>
+            </div>
+            <button type="button" onclick="toggleScenarioCollapse()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold flex items-center gap-1 shrink-0">
+                <i id="sc-collapse-icon" class="fa-solid fa-chevron-down"></i>
+                <span id="sc-collapse-text">Xem 3D</span>
+            </button>
         </div>
-        <button type="button" class="btn btn-ghost btn-pill" id="btn-close-teacher">✕</button>
-      </div>
-
-      <div class="teacher-grid-top">
-        <div class="teacher-kpi">
-          <div class="teacher-kpi-val" id="tkpi-count">0</div>
-          <div class="teacher-kpi-lbl">Bản ghi học sinh đã lưu</div>
+        <div id="sc-body" class="p-3.5 sm:p-4 max-h-[44dvh] sm:max-h-[46vh] scroll-area">
+            <h2 id="sc-title" class="text-sm sm:text-base font-extrabold text-white leading-snug"></h2>
+            <p id="sc-subtitle" class="text-[11px] sm:text-xs text-amber-300/95 font-medium mt-0.5 mb-2.5"></p>
+            <p id="sc-question" class="text-xs sm:text-sm font-semibold text-slate-100 mb-3 leading-relaxed"></p>
+            <div id="sc-options" class="space-y-2"></div>
         </div>
-        <div class="teacher-kpi">
-          <div class="teacher-kpi-val" id="tkpi-avg-score">0.0</div>
-          <div class="teacher-kpi-lbl">Điểm trung bình</div>
-        </div>
-        <div class="teacher-kpi">
-          <div class="teacher-kpi-val" id="tkpi-avg-done">0/90</div>
-          <div class="teacher-kpi-lbl">Tiến độ hoàn thành TB</div>
-        </div>
-      </div>
-
-      <div class="teacher-form-row">
-        <input type="text" id="teacher-student-name" class="form-input" placeholder="Tên học sinh (mặc định lấy từ hồ sơ hiện tại)">
-        <input type="text" id="teacher-student-class" class="form-input" placeholder="Lớp (VD: 8A2)">
-        <button type="button" class="btn btn-success" id="btn-save-student-record">
-          <span>💾</span> Lưu kết quả hiện tại
-        </button>
-        <button type="button" class="btn btn-primary" id="btn-export-csv">
-          <span>📥</span> Xuất CSV
-        </button>
-      </div>
-
-      <div class="sync-box">
-        <input
-          type="url"
-          id="teacher-gas-url"
-          class="form-input"
-          style="flex:1; min-width:240px;"
-          placeholder="Dán Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec)"
-        >
-        <button type="button" class="btn btn-ghost" id="btn-sync-gas">
-          <span>☁️</span> Đồng bộ Google Apps Script
-        </button>
-        <button type="button" class="btn btn-danger" id="btn-clear-teacher-records">
-          <span>🗑️</span> Xóa sổ điểm
-        </button>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Thời gian</th>
-              <th>Học sinh</th>
-              <th>Lớp</th>
-              <th>Cấp độ</th>
-              <th>Điểm</th>
-              <th>Hoàn thành</th>
-              <th>Xóa</th>
-            </tr>
-          </thead>
-          <tbody id="teacher-records-tbody"></tbody>
-        </table>
-      </div>
     </div>
-  </div>
 
-  <!-- ================= CERTIFICATE MODAL ================= -->
-  <div class="modal-backdrop" id="cert-modal-backdrop" aria-hidden="true">
-    <div class="cert-modal" role="dialog" aria-modal="true" aria-labelledby="cert-modal-title">
-      <div class="cert-top-flex">
-        <div>
-          <div class="cert-kicker">Chứng nhận rèn luyện an toàn giao thông</div>
-          <h2 class="cert-title" id="cert-modal-title">HỌC ĐƯỜNG – HỌC TỪ ĐƯỜNG 3D</h2>
-          <div class="cert-recipient" id="cert-recipient-name">Học viên: Người tham gia</div>
-          <p style="font-size:12.5px; color:var(--text-muted); margin-top:4px;" id="cert-rank-label">
-            Danh hiệu: Tập sự An toàn Đường bộ
-          </p>
-        </div>
-        <div class="qr-box" id="cert-qr-container" aria-label="Mã QR xác thực chứng nhận"></div>
-      </div>
-
-      <div class="cert-stats">
-        <div class="cert-stat-box">
-          <div class="cert-stat-val" id="cert-total-score">0</div>
-          <div class="cert-stat-lbl">Tổng điểm tích lũy</div>
-        </div>
-        <div class="cert-stat-box">
-          <div class="cert-stat-val" id="cert-completed-count">0 / 90</div>
-          <div class="cert-stat-lbl">Tình huống đã hoàn thành</div>
-        </div>
-        <div class="cert-stat-box">
-          <div class="cert-stat-val" id="cert-accuracy">0%</div>
-          <div class="cert-stat-lbl">Tỷ lệ trả lời đúng lần đầu</div>
-        </div>
-      </div>
-
-      <div class="cert-level-progress">
-        <div class="prog-row">
-          <div class="prog-label-line">
-            <span style="color:#34d399;">Tiểu học (20 tình huống)</span>
-            <span id="prog-primary-text">0 / 20</span>
-          </div>
-          <div class="prog-track">
-            <div class="prog-fill" id="prog-primary-bar" style="width:0%; background:#10b981;"></div>
-          </div>
-        </div>
-
-        <div class="prog-row">
-          <div class="prog-label-line">
-            <span style="color:#7dd3fc;">THCS (30 tình huống)</span>
-            <span id="prog-secondary-text">0 / 30</span>
-          </div>
-          <div class="prog-track">
-            <div class="prog-fill" id="prog-secondary-bar" style="width:0%; background:#38bdf8;"></div>
-          </div>
-        </div>
-
-        <div class="prog-row">
-          <div class="prog-label-line">
-            <span style="color:#fbbf24;">THPT (40 tình huống)</span>
-            <span id="prog-high-text">0 / 40</span>
-          </div>
-          <div class="prog-track">
-            <div class="prog-fill" id="prog-high-bar" style="width:0%; background:#f59e0b;"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="cert-actions-bar" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
-        <button type="button" class="btn btn-danger" id="btn-reset-progress">
-          <span>🗑️</span> Đặt lại tiến độ
-        </button>
-        <div style="display:flex; flex-wrap:wrap; gap:8px;">
-          <button type="button" class="btn btn-ghost" id="btn-download-cert-png">
-            <span>🖼️</span> Tải PNG
-          </button>
-          <button type="button" class="btn btn-ghost" id="btn-print-cert">
-            <span>🖨️</span> In / Lưu PDF
-          </button>
-          <button type="button" class="btn btn-primary" id="btn-close-cert">
-            Tiếp tục học
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ================= IN-APP CONFIRMATION MODAL (NO window.confirm) ================= -->
-  <div class="modal-backdrop" id="confirm-modal-backdrop" aria-hidden="true">
-    <div class="modal-card narrow" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title">
-      <div class="modal-head" style="margin-bottom:12px;">
-        <div>
-          <h3 class="modal-title" id="confirm-modal-title" style="font-size:17px;">Xác nhận thao tác</h3>
-        </div>
-      </div>
-      <p id="confirm-modal-message" style="font-size:13.5px; color:var(--text-secondary); margin-bottom:20px; line-height:1.5;"></p>
-      <div style="display:flex; justify-content:flex-end; gap:10px;">
-        <button type="button" class="btn btn-ghost" id="btn-confirm-cancel">Hủy</button>
-        <button type="button" class="btn btn-danger" id="btn-confirm-ok">Xác nhận</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Toast -->
-  <div id="toast" role="status" aria-live="polite"></div>
-
-<script>
-(function () {
-  "use strict";
-
-  /* =========================================================================
-     1. VIETNAM TRAFFIC SIGNS LIBRARY ("BIỂN BÁO")
-     ========================================================================= */
-  const TRAFFIC_SIGNS = [
-    {
-      code: "P.102",
-      category: "PROHIBITORY",
-      categoryLabel: "Biển cấm",
-      name: "Cấm đi ngược chiều",
-      desc: "Báo đường cấm tất cả các loại xe (cơ giới và thô sơ) đi vào theo chiều đặt biển, trừ các xe được quyền ưu tiên theo quy định.",
-      svgType: "no_entry"
-    },
-    {
-      code: "P.123a",
-      category: "PROHIBITORY",
-      categoryLabel: "Biển cấm",
-      name: "Cấm rẽ trái",
-      desc: "Cấm các loại xe (cơ giới và thô sơ) rẽ sang phía trái tại vị trí đặt biển báo.",
-      svgType: "no_turn_left"
-    },
-    {
-      code: "R.301c",
-      category: "MANDATORY",
-      categoryLabel: "Biển hiệu lệnh",
-      name: "Các xe chỉ được rẽ trái",
-      desc: "Bắt buộc các phương tiện chỉ được phép rẽ sang hướng trái tại nơi giao nhau.",
-      svgType: "mand_turn_left"
-    },
-    {
-      code: "R.303",
-      category: "MANDATORY",
-      categoryLabel: "Biển hiệu lệnh",
-      name: "Nhập vào làn xe chạy theo vòng xuyến",
-      desc: "Bắt buộc các xe đi vòng quanh đảo an toàn theo chiều mũi tên chỉ dẫn (ngược chiều kim đồng hồ).",
-      svgType: "roundabout"
-    },
-    {
-      code: "W.205a",
-      category: "WARNING",
-      categoryLabel: "Biển nguy hiểm",
-      name: "Đường giao nhau cùng cấp",
-      desc: "Cảnh báo sắp đến nơi giao nhau của các tuyến đường cùng cấp; cần giảm tốc độ và quan sát nhường đường.",
-      svgType: "crossroad"
-    },
-    {
-      code: "W.224",
-      category: "WARNING",
-      categoryLabel: "Biển nguy hiểm",
-      name: "Đường người đi bộ cắt ngang",
-      desc: "Báo trước sắp tới vị trí có người đi bộ thường qua đường; người lái xe phải giảm tốc độ và nhường đường.",
-      svgType: "pedestrian"
-    },
-    {
-      code: "W.225",
-      category: "WARNING",
-      categoryLabel: "Biển nguy hiểm",
-      name: "Trẻ em",
-      desc: "Cảnh báo đoạn đường gần trường học, sân chơi hoặc nơi trẻ em hay tụ tập, băng qua đường bất ngờ.",
-      svgType: "children"
-    },
-    {
-      code: "W.242a",
-      category: "WARNING",
-      categoryLabel: "Biển nguy hiểm",
-      name: "Nơi đường sắt giao nhau không có rào chắn",
-      desc: "Cảnh báo đường ngang đường sắt không có rào chắn; cần dừng quan sát kỹ tàu hỏa trước khi qua.",
-      svgType: "rail"
-    },
-    {
-      code: "I.423b",
-      category: "GUIDE",
-      categoryLabel: "Biển chỉ dẫn",
-      name: "Vị trí người đi bộ sang đường",
-      desc: "Chỉ dẫn vị trí dành cho người đi bộ qua đường an toàn; các phương tiện chú ý quan sát và nhường đường.",
-      svgType: "crosswalk_guide"
-    },
-    {
-      code: "I.434a",
-      category: "GUIDE",
-      categoryLabel: "Biển chỉ dẫn",
-      name: "Bến xe buýt",
-      desc: "Chỉ dẫn điểm dừng đón, trả khách của xe buýt; chú ý hành khách lên xuống và điểm mù xe buýt.",
-      svgType: "bus_stop"
-    }
-  ];
-
-  function renderSignSvg(type) {
-    switch (type) {
-      case "no_entry":
-        return `<svg width="46" height="46" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#dc2626" stroke="#ffffff" stroke-width="3"/><rect x="8" y="20" width="32" height="8" rx="2" fill="#ffffff"/></svg>`;
-      case "no_turn_left":
-        return `<svg width="46" height="46" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffffff" stroke="#dc2626" stroke-width="5"/><path d="M29 34V22H16" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 17l-5 5 5 5" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><line x1="11" y1="37" x2="37" y2="11" stroke="#dc2626" stroke-width="4"/></svg>`;
-      case "mand_turn_left":
-        return `<svg width="46" height="46" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#2563eb" stroke="#ffffff" stroke-width="2"/><path d="M29 34V22H15" fill="none" stroke="#ffffff" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 17l-5.5 5 5.5 5" fill="none" stroke="#ffffff" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-      case "roundabout":
-        return `<svg width="46" height="46" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#2563eb" stroke="#ffffff" stroke-width="2"/><circle cx="24" cy="24" r="7" fill="none" stroke="#ffffff" stroke-width="3"/><path d="M24 12l4 4-4 4" fill="none" stroke="#ffffff" stroke-width="2.5"/></svg>`;
-      case "crossroad":
-        return `<svg width="46" height="46" viewBox="0 0 48 48"><polygon points="24,4 45,24 24,44 3,24" fill="#facc15" stroke="#dc2626" stroke-width="3.5"/><line x1="24" y1="14" x2="24" y2="34" stroke="#0f172a" stroke-width="3.5"/><line x1="15" y1="24" x2="33" y2="24" stroke="#0f172a" stroke-width="3.5"/></svg>`;
-      case "pedestrian":
-      case "children":
-        return `<svg width="46" height="46" viewBox="0 0 48 48"><polygon points="24,4 45,24 24,44 3,24" fill="#facc15" stroke="#dc2626" stroke-width="3.5"/><circle cx="24" cy="15" r="2.6" fill="#0f172a"/><path d="M24 18v8l-4 7M24 26l4 7M19 21h10" stroke="#0f172a" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>`;
-      case "rail":
-        return `<svg width="46" height="46" viewBox="0 0 48 48"><polygon points="24,4 45,24 24,44 3,24" fill="#facc15" stroke="#dc2626" stroke-width="3.5"/><line x1="15" y1="15" x2="33" y2="33" stroke="#dc2626" stroke-width="4"/><line x1="33" y1="15" x2="15" y2="33" stroke="#dc2626" stroke-width="4"/></svg>`;
-      default:
-        return `<svg width="46" height="46" viewBox="0 0 48 48"><rect x="6" y="6" width="36" height="36" rx="4" fill="#1d4ed8" stroke="#ffffff" stroke-width="2.5"/><rect x="13" y="13" width="22" height="22" fill="#ffffff"/><path d="M24 16v16M18 24h12" stroke="#1d4ed8" stroke-width="3"/></svg>`;
-    }
-  }
-
-  /* =========================================================================
-     2. OFFLINE TRAFFIC LAW KNOWLEDGE BASE ("HỎI LUẬT")
-     ========================================================================= */
-  const LAW_ARTICLES = [
-    {
-      id: "LAW-01",
-      code: "Quy tắc qua đường",
-      title: "Đi bộ và sang đường an toàn cho học sinh",
-      tags: ["đi bộ", "qua đường", "vạch kẻ", "đèn tín hiệu", "tiểu học"],
-      content: "Người đi bộ phải đi trên vỉa hè, lề đường hoặc sát mép đường; chỉ qua đường ở nơi có vạch kẻ đường, cầu vượt hoặc hầm cho người đi bộ. Khi qua đường cần dừng lại quan sát cả hai chiều và không chạy cắt ngang đầu xe đang tới."
-    },
-    {
-      id: "LAW-02",
-      code: "Mũ bảo hiểm",
-      title: "Đội mũ bảo hiểm đạt chuẩn và cài quai đúng quy cách",
-      tags: ["mũ bảo hiểm", "xe máy", "xe đạp điện", "quai mũ"],
-      content: "Người điều khiển và người ngồi trên xe mô tô, xe gắn máy, xe máy điện phải đội mũ bảo hiểm có cài quai đúng quy cách để bảo vệ vùng đầu khi xảy ra va chạm hoặc ngã xe."
-    },
-    {
-      id: "LAW-03",
-      code: "Điểm mù phương tiện",
-      title: "Tránh vùng điểm mù của xe tải, xe khách và xe buýt",
-      tags: ["điểm mù", "xe tải", "xe buýt", "xe khách", "khuất tầm nhìn"],
-      content: "Xe tải, xe buýt và xe khách có vùng điểm mù lớn ở phía trước mũi xe, sát hai hông xe và phía sau đuôi xe. Tuyệt đối không đứng sát hông/đuôi xe lớn hoặc băng qua ngay trước đầu xe đang dừng/khởi hành."
-    },
-    {
-      id: "LAW-04",
-      code: "Nhường đường tại nút giao",
-      title: "Nguyên tắc nhường đường tại ngã tư và vòng xuyến",
-      tags: ["nhường", "ngã tư", "vòng xuyến", "ưu tiên", "tín hiệu"],
-      content: "Tại nơi giao nhau, cần giảm tốc độ, quan sát kỹ và nhường đường theo quy định (nhường xe đi trên đường ưu tiên, nhường xe đi thẳng khi rẽ, nhường xe đã vào vòng xuyến). Xe ưu tiên phát tín hiệu còi, đèn phải được nhường đường ngay."
-    },
-    {
-      id: "LAW-05",
-      code: "Tốc độ & Khoảng cách",
-      title: "Làm chủ tốc độ và giữ khoảng cách an toàn",
-      tags: ["tốc độ", "khoảng cách", "phanh", "trơn trượt", "mưa"],
-      content: "Người điều khiển phương tiện phải giữ khoảng cách an toàn với xe chạy liền trước, đặc biệt khi trời mưa, mặt đường trơn trượt, tầm nhìn hạn chế hoặc khu vực đông dân cư, cổng trường học."
-    },
-    {
-      id: "LAW-06",
-      code: "Làn đường & Hàng ngang",
-      title: "Đi đúng phần đường, làn đường và không dàn hàng ngang",
-      tags: ["làn đường", "hàng ngang", "xe đạp", "vượt xe", "đèn"],
-      content: "Xe đạp, xe đạp điện và xe gắn máy phải đi đúng phần đường, làn đường quy định; không đi hàng hai, hàng ba gây cản trở và nguy hiểm. Khi chuyển hướng hoặc vượt xe phải quan sát kỹ và báo hiệu an toàn."
-    },
-    {
-      id: "LAW-07",
-      code: "Tuổi & Phương tiện",
-      title: "Điều kiện điều khiển xe đạp điện, xe máy dưới 50cc",
-      tags: ["tuổi", "50cc", "xe máy", "xe đạp điện"],
-      content: "Người đủ 16 tuổi trở lên được điều khiển xe gắn máy có dung tích xi-lanh dưới 50 cm³ hoặc xe máy điện có công suất tương đương; phải chấp hành quy tắc giao thông và không sử dụng điện thoại khi lái xe."
-    },
-    {
-      id: "LAW-08",
-      code: "Đường sắt & Khuất tầm nhìn",
-      title: "An toàn qua đường ngang đường sắt và đoạn đường khuất",
-      tags: ["đường sắt", "tàu hỏa", "barie", "khuất tầm nhìn", "dốc"],
-      content: "Khi đến gần đường ngang đường sắt, phải dừng lại ở khoảng cách an toàn khi có tín hiệu đèn đỏ, chuông báo hoặc chắn barie đang hạ; ở đoạn đường cong, dốc hoặc khuất tầm nhìn cần giảm tốc độ và quan sát cẩn trọng."
-    }
-  ];
-
-  /* =========================================================================
-     3. FULL 90 SCENARIOS (20 PRIMARY + 30 SECONDARY + 40 HIGH)
-     ========================================================================= */
-  const LEVEL_META = {
-    PRIMARY: { key: "PRIMARY", label: "Tiểu học", badgeClass: "badge-primary-lvl", count: 20 },
-    SECONDARY: { key: "SECONDARY", label: "THCS", badgeClass: "badge-secondary-lvl", count: 30 },
-    HIGH: { key: "HIGH", label: "THPT", badgeClass: "badge-high-lvl", count: 40 }
-  };
-
-  function makeScenario(id, level, title, desc, hint, sceneType, choices, correctIndex, explanation, lawRef) {
-    return { id, level, title, desc, hint, sceneType, choices, correctIndex, explanation, lawRef };
-  }
-
-  const SCENARIOS = {
-    PRIMARY: [
-      makeScenario("TH-1", "PRIMARY", "Đèn xanh cho người đi bộ tại vạch trắng", "Em đang đứng trên vỉa hè trước ngã tư. Đèn tín hiệu dành cho người đi bộ chuyển sang màu xanh, các xe trên đường đã dừng lại.", "Quan sát cả hướng xe rẽ trước khi bước xuống lòng đường.", "crosswalk", ["Quan sát trái – phải rồi đi thẳng qua đường trên vạch kẻ trắng.", "Chạy thật nhanh qua đường mà không cần nhìn xe rẽ.", "Đi chéo ra khỏi vạch trắng để rút ngắn quãng đường."], 0, "Đi đúng trên vạch kẻ đường khi có đèn xanh và quan sát kỹ giúp em sang đường an toàn.", "Quy tắc qua đường – Đi đúng vạch kẻ khi có tín hiệu an toàn."),
-      makeScenario("TH-2", "PRIMARY", "Đèn đỏ cho người đi bộ dù đường vắng", "Buổi sáng ít xe qua lại, đèn người đi bộ đang màu đỏ nhưng em thấy khoảng trống giữa hai chiếc xe.", "Đèn đỏ nghĩa là dừng lại chờ tín hiệu an toàn.", "crosswalk", ["Lách qua khoảng trống giữa hai xe để sang đường sớm.", "Đứng gọn trên vỉa hè, chờ đèn chuyển xanh mới qua đường.", "Vẫy tay ra hiệu cho xe dừng lại để mình đi qua."], 1, "Dù đường vắng, vượt đèn đỏ khi qua đường tiềm ẩn nguy cơ xe bất ngờ xuất hiện.", "Quy tắc qua đường – Tuân thủ đèn tín hiệu người đi bộ."),
-      makeScenario("TH-3", "PRIMARY", "Xe buýt đang dừng đón trả khách", "Xe buýt vừa đỗ sát lề đường trước cổng trường. Em muốn sang phía bên kia đường.", "Xe buýt lớn che khuất tầm nhìn hai chiều và có điểm mù.", "bus_stop", ["Băng qua ngay trước mũi xe buýt đang đỗ.", "Đi vòng ngay sau đuôi xe buýt để sang đường.", "Chờ xe buýt rời đi hẳn, chọn vạch sang đường và quan sát kỹ."], 2, "Xe buýt che khuất tầm nhìn của các xe khác; chờ xe đi khỏi giúp em nhìn rõ đường hơn.", "Điểm mù phương tiện – Không băng qua ngay trước/sau xe lớn."),
-      makeScenario("TH-4", "PRIMARY", "Bóng lăn xuống lòng đường", "Khi chơi trên sân gần đường, quả bóng vô tình lăn xuống sát mép đường có xe chạy qua.", "Tài sản có thể lấy lại, an toàn của em là quan trọng nhất.", "ball_chase", ["Nhanh chóng chạy lao ra nhặt bóng trước khi xe tới.", "Đứng lại trên vỉa hè, nhờ người lớn hoặc chờ không có xe rồi mới lấy.", "Đi giật lùi ra lòng đường để mắt vẫn nhìn xe."], 1, "Tuyệt đối không lao ra lòng đường đuổi theo đồ vật hay bóng lăn.", "Quy tắc qua đường – Giữ an toàn bản thân trước mọi tình huống."),
-      makeScenario("TH-5", "PRIMARY", "Đoạn đường không có vạch kẻ sang đường", "Em cần qua một con phố nhỏ nhưng đoạn này không có vạch kẻ đường hay đèn tín hiệu.", "Chọn nơi thoáng tầm nhìn nhất và quan sát kỹ cả hai phía.", "street_basic", ["Tìm đoạn đường thẳng, thoáng tầm nhìn, nhìn trái – phải – trái rồi qua nhanh, dứt khoát.", "Đi nép sát xe máy đang chạy để che chắn cho mình.", "Đột ngột bước xuống đường buộc xe phải phanh."], 0, "Ở nơi không có vạch kẻ, cần chọn chỗ tầm nhìn thoáng và quan sát kỹ trước khi qua.", "Quy tắc qua đường – Quan sát kỹ nơi không có vạch kẻ."),
-      makeScenario("TH-6", "PRIMARY", "Đứng chờ phụ huynh đón ở cổng trường", "Tan học, sân trường đông người và nhiều phương tiện ra vào đón học sinh.", "Giữ khoảng cách với lòng đường và không chen lấn.", "school_gate", ["Đứng sát mép đường hoặc thò người ra lòng đường ngóng xe.", "Đứng gọn trong khu vực chờ an toàn trên vỉa hè, quan sát đúng xe của gia đình.", "Chạy đuổi theo xe máy đang di chuyển chậm trong dòng người."], 1, "Đứng gọn trên vỉa hè đúng khu vực chờ giúp tránh va chạm với phương tiện ra vào.", "Quy tắc qua đường – Đi và đứng trên vỉa hè, lề đường."),
-      makeScenario("TH-7", "PRIMARY", "Xe tải bật đèn xi-nhan rẽ phải", "Em đang đứng gần góc đường và thấy chiếc xe tải lớn bật đèn tín hiệu nhấp nháy bên phải.", "Xe tải rẽ phải có vùng điểm mù rộng ngay bên hông phải.", "blindspot_truck", ["Lùi ra xa góc rẽ và đứng trên vỉa hè an toàn, không đứng sát hông xe.", "Bước nhanh qua đầu xe để đi trước khi xe rẽ.", "Đứng sát bánh sau bên phải của xe tải."], 0, "Xe tải rẽ phải có điểm mù lớn bên hông phải; lùi xa góc rẽ giúp em hoàn toàn an toàn.", "Điểm mù phương tiện – Tránh xa vùng rẽ của xe tải."),
-      makeScenario("TH-8", "PRIMARY", "Đùa nghịch, chạy nhảy trên vỉa hè", "Trên vỉa hè có nhiều người đi bộ và một số gốc cây, bồn hoa.", "Vỉa hè là lối đi chung cần giữ trật tự và an toàn.", "sidewalk", ["Đuổi bắt nhau và chạy zíc-zắc qua lại.", "Đi bộ ngay ngắn, không xô đẩy hay đùa nghịch gần mép đường.", "Nhảy qua bồn hoa sát mép đường."], 1, "Không chạy nhảy, xô đẩy trên vỉa hè giúp tránh ngã ra lòng đường hoặc va vào người khác.", "Quy tắc qua đường – Đi bộ trật tự trên vỉa hè."),
-      makeScenario("TH-9", "PRIMARY", "Trời mưa nhẹ và mặt đường ướt", "Trời bắt đầu mưa nhỏ, đường trơn hơn bình thường và tầm nhìn hơi mờ.", "Xe cộ cần quãng đường phanh dài hơn khi đường ướt.", "rain_street", ["Không cần chú ý vì mưa nhỏ không ảnh hưởng gì.", "Tăng tốc để về nhà thật nhanh trước khi mưa to.", "Cẩn trọng hơn khi qua đường, không chạy nhảy trên nền gạch/đường trơn."], 2, "Mặt đường trơn làm tăng quãng đường phanh của xe và dễ gây trượt ngã cho người đi bộ.", "Tốc độ & Khoảng cách – Cẩn trọng khi mặt đường trơn trượt."),
-      makeScenario("TH-10", "PRIMARY", "Vỉa hè bị rào chắn sửa chữa", "Một đoạn vỉa hè phía trước đang có rào chắn công trình sửa chữa.", "Chỉ xuống lòng đường khi thật sự cần thiết và đảm bảo an toàn.", "construction", ["Trèo qua rào chắn để đi tiếp trên vỉa hè.", "Quan sát kỹ phương tiện, đi gọn sát mép đường theo hướng dẫn an toàn rồi quay lại vỉa hè.", "Đi nhắm mắt hoặc cúi gằm mặt bước nhanh qua."], 1, "Khi vỉa hè bị rào chắn, cần quan sát kỹ dòng xe và đi gọn gàng qua đoạn chắn.", "Quy tắc qua đường – Đảm bảo an toàn khi vỉa hè có chướng ngại vật."),
-      makeScenario("TH-11", "PRIMARY", "Xe ô tô lùi ra khỏi cổng nhà", "Một chiếc ô tô đang bật đèn lùi và phát tín hiệu chuẩn bị ra khỏi cổng.", "Tài xế lùi xe có thể bị hạn chế tầm nhìn phía sau.", "reversing_car", ["Đi nhanh cắt ngang ngay phía sau xe đang lùi.", "Dừng lại trên vỉa hè, chờ xe lùi xong và quan sát tín hiệu từ lái xe.", "Gõ tay vào cốp sau xe để báo hiệu."], 1, "Chờ xe lùi xong và giữ khoảng cách an toàn giúp tránh va chạm do khuất tầm nhìn.", "Điểm mù phương tiện – Không đi sau xe đang lùi."),
-      makeScenario("TH-12", "PRIMARY", "Nghe nhạc bằng tai nghe khi đi bộ", "Em định đeo tai nghe bật nhạc lớn khi đi bộ dọc đường về nhà.", "Âm thanh còi xe và tiếng động cơ giúp cảnh báo nguy hiểm.", "street_basic", ["Bật nhạc lớn để thư giãn trên đường.", "Tháo tai nghe hoặc không nghe nhạc khi đi gần lòng đường để nghe rõ còi và tiếng xe.", "Chỉ đeo một bên tai và đi giữa đường."], 1, "Nghe rõ âm thanh giao thông giúp em nhận biết xe tới gần kịp thời.", "Quy tắc qua đường – Tập trung quan sát và lắng nghe khi đi bộ."),
-      makeScenario("TH-13", "PRIMARY", "Sang đường cùng em nhỏ", "Em đi cùng em nhỏ hơn sang đường ở ngã tư có vạch kẻ đi bộ.", "Người lớn hơn cần quan sát kỹ và nắm tay em nhỏ chắc chắn.", "crosswalk", ["Nắm tay em nhỏ, chờ đèn xanh và quan sát kỹ cả hai chiều trước khi cùng qua đường.", "Để em nhỏ tự chạy qua trước còn mình đi sau.", "Bế em nhỏ chạy cắt ngang dòng xe."], 0, "Nắm tay em nhỏ và cùng quan sát tín hiệu an toàn giúp bảo vệ cả hai khi qua đường.", "Quy tắc qua đường – Dắt tay trẻ nhỏ qua đường an toàn."),
-      makeScenario("TH-14", "PRIMARY", "Đèn tín hiệu nhấp nháy vàng", "Tại ngã tư, đèn tín hiệu giao thông chuyển sang chế độ nhấp nháy vàng.", "Đèn vàng nhấp nháy nhắc nhở chú ý quan sát, nhường đường.", "intersection", ["Đi qua thật nhanh vì đèn vàng nghĩa là được ưu tiên.", "Dừng lại quan sát kỹ các hướng xe chạy, chỉ qua đường khi thật sự an toàn.", "Đi zig-zag giữa các xe đang giảm tốc."], 1, "Đèn vàng nhấp nháy yêu cầu người tham gia giao thông chú ý quan sát và nhường đường.", "Nhường đường tại nút giao – Cẩn trọng khi đèn tín hiệu nhấp nháy vàng."),
-      makeScenario("TH-15", "PRIMARY", "Xe cứu thương hú còi và nháy đèn", "Khi em đang chuẩn bị bước xuống vạch sang đường, xe cứu thương bật còi và đèn ưu tiên tiến tới.", "Xe ưu tiên làm nhiệm vụ khẩn cấp cần được nhường đường tuyệt đối.", "emergency_vehicle", ["Vẫn bước qua đường vì đang có vạch đi bộ.", "Dừng lại trên vỉa hè, nhường đường cho xe ưu tiên đi qua trước rồi mới qua đường.", "Chạy theo sau xe cứu thương để qua đường."], 1, "Nhường đường cho xe ưu tiên đang phát tín hiệu giúp công tác cứu nạn diễn ra nhanh chóng và an toàn.", "Nhường đường tại nút giao – Nhường đường cho xe ưu tiên."),
-      makeScenario("TH-16", "PRIMARY", "Đi bộ vào lúc chập tối", "Trời bắt đầu sập tối, ánh sáng yếu và nhiều xe đã bật đèn pha.", "Quần áo sáng màu giúp lái xe dễ nhận ra em từ xa hơn.", "twilight", ["Mặc áo tối màu và đi sát mép đường không nhìn xe.", "Đi trên vỉa hè, ưu tiên trang phục/ba lô có chi tiết sáng hoặc phản quang và quan sát kỹ.", "Ngồi xổm gần lề đường để nghỉ chân."], 1, "Lúc chập tối tầm nhìn giảm, đi trên vỉa hè và dễ nhận diện giúp tăng an toàn.", "Quy tắc qua đường – Đảm bảo dễ nhận diện khi ánh sáng yếu."),
-      makeScenario("TH-17", "PRIMARY", "Hầm hoặc cầu đi bộ qua đường", "Trước mặt có cầu vượt bộ hành bắc qua tuyến đường đông xe.", "Cầu vượt hoặc hầm bộ hành tách biệt hoàn toàn người đi bộ khỏi dòng xe.", "overpass", ["Đi cầu vượt bộ hành để sang đường an toàn.", "Leo qua dải phân cách ngay dưới chân cầu cho nhanh.", "Chạy băng qua làn xe ngay dưới cầu."], 0, "Sử dụng cầu vượt hoặc hầm đi bộ là cách an toàn nhất khi qua tuyến đường đông phương tiện.", "Quy tắc qua đường – Ưu tiên cầu vượt/hầm cho người đi bộ."),
-      makeScenario("TH-18", "PRIMARY", "Xe máy đỗ trên vỉa hè chắn lối đi", "Một chiếc xe máy đỗ chiếm phần lớn vỉa hè khiến lối đi hẹp lại.", "Tránh va quẹt và không bước ẩu ra lòng đường.", "sidewalk", ["Đá hoặc đẩy ngã xe máy để mở đường.", "Đi gọn gàng qua phần còn trống hoặc quan sát kỹ xe cộ nếu phải né tạm, không chen lấn.", "Leo lên yên xe máy để bước qua."], 1, "Giữ bình tĩnh, đi gọn gàng và quan sát kỹ giúp tránh va chạm hay tai nạn không đáng có.", "Quy tắc qua đường – Giữ thái độ bình tĩnh, an toàn khi di chuyển."),
-      makeScenario("TH-19", "PRIMARY", "Cổng trường khi xe đưa đón học sinh hoạt động", "Xe ô tô đưa đón học sinh đang dừng trả bạn ở khu vực cổng trường.", "Cẩn thận khi xuống xe và không chạy cắt ngang đầu/đuôi xe.", "school_gate", ["Khi xuống xe, đi thẳng lên vỉa hè, không chạy cắt ngang đầu hoặc đuôi xe.", "Mở cửa bước xuống khi xe chưa dừng hẳn.", "Chui qua gầm xe để nhặt đồ rơi."], 0, "Xuống xe khi đã dừng hẳn và đi thẳng lên vỉa hè giúp tránh bị xe khác khuất tầm nhìn.", "Điểm mù phương tiện – Không đi cắt ngang đầu/đuôi xe dừng đỗ."),
-      makeScenario("TH-20", "PRIMARY", "Nhắc bạn khi định sang đường thiếu an toàn", "Bạn đi cùng em định chạy sang đường khi chưa quan sát xe đang tới.", "Cùng nhắc nhở nhau tuân thủ an toàn giao thông.", "crosswalk", ["Chạy theo bạn để không bị tụt lại.", "Kéo nhẹ/nhắc bạn dừng lại trên vỉa hè, chờ an toàn mới cùng sang đường.", "Cổ vũ bạn chạy nhanh qua."], 1, "Nhắc nhở bạn bè cùng giữ an toàn giúp cả hai tránh được nguy hiểm trên đường.", "Quy tắc qua đường – Cùng nhau tuân thủ quy tắc an toàn.")
-    ],
-
-    SECONDARY: [
-      makeScenario("THCS-1", "SECONDARY", "Đi xe đạp/xe đạp điện qua ngã tư", "Em đang đi xe đạp tới ngã tư có đèn tín hiệu giao thông; đèn xanh bật sáng nhưng có xe rẽ phải.", "Đèn xanh vẫn cần giảm tốc độ và quan sát xe cắt ngang.", "intersection", ["Giảm tốc độ, quan sát các xe rẽ và đi thẳng qua ngã tư đúng làn.", "Bấm chuông liên tục và phóng nhanh vượt qua ngã tư.", "Rẽ ngoặt đột ngột không bật tín hiệu tay."], 0, "Qua ngã tư luôn phải giảm tốc độ, quan sát xe rẽ và đi đúng phần đường.", "Nhường đường tại nút giao – Giảm tốc độ và quan sát khi qua giao lộ."),
-      makeScenario("THCS-2", "SECONDARY", "Đi hàng hai, hàng ba trên đường phố", "Em và hai người bạn đang đi xe đạp cùng chiều trên đoạn đường đông xe.", "Đi hàng ngang chiếm diện tích lớn và dễ va quẹt khi có xe vượt.", "bike_lane", ["Đi nối đuôi thành một hàng gọn gàng sát phần đường dành cho xe đạp.", "Dàn hàng ba nói chuyện cho vui.", "Đi sát tim đường để dễ vượt."], 0, "Đi thành một hàng gọn gàng đúng phần đường giúp đảm bảo an toàn cho bản thân và người khác.", "Làn đường & Hàng ngang – Không đi dàn hàng ngang trên đường."),
-      makeScenario("THCS-3", "SECONDARY", "Rẽ trái tại giao lộ có nhiều làn xe", "Em muốn rẽ trái tại ngã tư có làn đường riêng cho xe rẽ trái.", "Chuyển làn sớm từ xa và ra tín hiệu rõ ràng.", "intersection", ["Quan sát gương/phía sau, bật tín hiệu rẽ trái sớm, chuyển vào làn rẽ trái an toàn rồi mới rẽ.", "Đang đi sát lề phải bỗng tạt ngang sang trái ngay sát ngã tư.", "Rẽ trái ngay khi đèn đỏ nếu thấy ít xe."], 0, "Chuyển làn từ sớm và có tín hiệu báo hướng giúp các phương tiện khác chủ động nhường và giữ khoảng cách.", "Nhường đường tại nút giao – Chuyển làn sớm và báo hiệu khi rẽ."),
-      makeScenario("THCS-4", "SECONDARY", "Đội mũ bảo hiểm khi đi xe đạp điện", "Em chuẩn bị điều khiển xe đạp điện đi học quãng đường 3 km.", "Mũ bảo hiểm đạt chuẩn và cài quai chắc chắn là lá chắn quan trọng.", "bike_lane", ["Đội mũ bảo hiểm cài quai đúng quy cách trước khi khởi hành.", "Chỉ đội mũ lưỡi trai vải cho nhẹ đầu.", "Đội mũ bảo hiểm nhưng không cài quai cho thoáng."], 0, "Đội mũ bảo hiểm đúng chuẩn và cài quai chặt bảo vệ đầu hiệu quả khi xảy ra sự cố.", "Mũ bảo hiểm – Đội mũ và cài quai đúng quy cách."),
-      makeScenario("THCS-5", "SECONDARY", "Xe phía trước phanh gấp đột ngột", "Xe đạp điện hoặc xe máy phía trước đột ngột phanh gấp vì có người qua đường.", "Giữ khoảng cách an toàn giúp em có đủ thời gian xử lý.", "following_gap", ["Giữ khoảng cách an toàn từ trước, rà phanh đều cả trước và sau, không bóp chết phanh trước.", "Bóp phanh trước thật mạnh để dừng ngay lập tức.", "Lách sang làn ngược chiều để vượt lên."], 0, "Giữ khoảng cách an toàn và phanh phối hợp giúp xe dừng ổn định, tránh trượt ngã hay đâm va.", "Tốc độ & Khoảng cách – Giữ khoảng cách an toàn và phanh đúng kỹ thuật."),
-      makeScenario("THCS-6", "SECONDARY", "Khuất tầm nhìn vì xe tải đỗ ven đường", "Một chiếc xe tải lớn đỗ sát lề phải che khuất tầm nhìn phía trước.", "Người hoặc xe có thể bất ngờ bước/lao ra từ phía trước xe tải.", "blindspot_truck", ["Giảm tốc độ, đi cách xe tải một khoảng an toàn và sẵn sàng dừng nếu có vật cản xuất hiện.", "Tăng tốc vượt sát hông xe tải để qua nhanh.", "Đi sát sau đuôi xe tải."], 0, "Xe đỗ ven đường tạo điểm mù lớn; giảm tốc độ và chủ động quan sát giúp xử lý kịp tình huống bất ngờ.", "Đường sắt & Khuất tầm nhìn – Giảm tốc độ khi bị xe lớn che tầm nhìn."),
-      makeScenario("THCS-7", "SECONDARY", "Vòng xuyến (nút giao đảo tròn)", "Em điều khiển xe tiến vào nút giao có đảo an toàn (vòng xuyến) ở trung tâm.", "Nhường đường cho xe đang đi trong vòng xuyến và đi theo chiều quy định.", "roundabout", ["Giảm tốc độ, nhường đường cho xe đã vào vòng xuyến, đi ngược chiều kim đồng hồ và ra tín hiệu khi rời khỏi.", "Phóng thẳng cắt ngang đảo tròn để đi tắt.", "Đi ngược chiều vòng xuyến vì đoạn rẽ gần hơn."], 0, "Đi đúng chiều vòng xuyến, nhường xe trong vòng xuyến và bật tín hiệu khi ra giúp giao thông thông suốt.", "Nhường đường tại nút giao – Tuân thủ quy tắc tại vòng xuyến."),
-      makeScenario("THCS-8", "SECONDARY", "Sử dụng điện thoại khi đang đi xe", "Điện thoại trong túi rung báo có tin nhắn khi em đang đi xe đạp điện.", "Mất tập trung chỉ vài giây cũng có thể gây tai nạn.", "bike_lane", ["Tấp xe vào lề đường an toàn, dừng hẳn rồi mới kiểm tra điện thoại.", "Vừa đi xe vừa nhìn màn hình để đọc tin nhắn.", "Một tay giữ ghi-đông, một tay nhắn tin trả lời."], 0, "Dừng xe hẳn ở vị trí an toàn mới sử dụng điện thoại giúp tập trung hoàn toàn khi điều khiển phương tiện.", "Tuổi & Phương tiện – Không dùng điện thoại khi đang điều khiển xe."),
-      makeScenario("THCS-9", "SECONDARY", "Đi qua vũng nước lớn trên đường", "Sau cơn mưa, có vũng nước đọng lớn chiếm một phần làn đường.", "Bên dưới vũng nước có thể là ổ gà hoặc nắp cống hở.", "rain_street", ["Giảm tốc độ, quan sát nếu an toàn thì đi chậm qua hoặc chuyển làn từ từ khi đủ khoảng cách.", "Phóng nhanh qua vũng nước để tạo sóng.", "Đánh lái gấp ngay sát vũng nước."], 0, "Đi chậm qua vũng nước giúp tránh sụp ổ gà, trượt bánh và không bắn nước bẩn lên người khác.", "Tốc độ & Khoảng cách – Giảm tốc độ qua đoạn đường ngập nước."),
-      makeScenario("THCS-10", "SECONDARY", "Nhường đường cho người đi bộ trên vạch kẻ", "Em đang đi xe đạp tới vạch kẻ đường dành cho người đi bộ và thấy có người đang bước qua.", "Người đi bộ trên vạch kẻ đường cần được ưu tiên nhường đường.", "crosswalk", ["Giảm tốc độ, dừng lại nhường đường cho người đi bộ qua hết rồi mới tiếp tục di chuyển.", "Bấm còi/chuông liên tục để người đi bộ nhường mình.", "Lách qua sau lưng người đi bộ với tốc độ cao."], 0, "Nhường đường cho người đi bộ tại vạch kẻ sang đường là quy tắc văn hóa và an toàn bắt buộc.", "Nhường đường tại nút giao – Nhường đường cho người đi bộ qua đường."),
-      makeScenario("THCS-11", "SECONDARY", "Chở thêm người trên xe đạp / xe đạp điện", "Một người bạn rủ em chở thêm trên chiếc xe đạp điện vốn chỉ thiết kế cho 1 người hoặc vượt quá tải trọng.", "Chở quá tải làm xe khó phanh và mất thăng bằng.", "bike_lane", ["Từ chối chở vượt quy định/tải trọng để đảm bảo an toàn phanh và lái xe.", "Vẫn chở dù xe bị xệ bánh và khó điều khiển.", "Cho bạn ngồi lên ghi-đông phía trước."], 0, "Không chở quá số người hoặc tải trọng quy định giúp giữ thăng bằng và hiệu quả phanh ổn định.", "Tuổi & Phương tiện – Tuân thủ quy định chở người và tải trọng."),
-      makeScenario("THCS-12", "SECONDARY", "Đường ngang đường sắt không có rào chắn", "Em đi xe tới giao cắt đường sắt chỉ có biển báo và đèn tín hiệu cảnh báo.", "Tàu hỏa có quãng đường dừng rất dài và không thể đánh lái tránh.", "rail_crossing", ["Dừng lại cách ray an toàn, quan sát kỹ cả hai hướng và chỉ đi qua khi chắc chắn không có tàu tới.", "Cố đạp/chạy thật nhanh qua ray khi nghe còi xa.", "Đứng sát đường ray để chụp ảnh tàu chạy qua."], 0, "Tàu hỏa không thể đổi hướng hay phanh gấp; luôn dừng quan sát kỹ trước khi qua đường ngang đường sắt.", "Đường sắt & Khuất tầm nhìn – Tuyệt đối an toàn khi qua đường sắt."),
-      makeScenario("THCS-13", "SECONDARY", "Xe ô tô mở cửa đột ngột bên lề đường", "Em đang đi xe gần hàng ô tô đỗ bên lề đường thì thấy một chiếc bật mở cửa.", "Cửa xe mở đột ngột tạo vật cản bất ngờ ngay sát làn xe.", "street_basic", ["Giữ khoảng cách an toàn với xe đỗ ven đường và giảm tốc độ khi đi ngang qua.", "Đi áp sát gương chiếu hậu của dãy xe đỗ.", "Đâm thẳng vào cánh cửa đang mở."], 0, "Giữ khoảng cách với xe đỗ bên lề giúp em có không gian né tránh an toàn nếu cửa xe mở đột ngột.", "Điểm mù phương tiện – Giữ khoảng cách với xe đỗ bên đường."),
-      makeScenario("THCS-14", "SECONDARY", "Đèn xanh sắp chuyển sang đèn vàng", "Khi em còn cách ngã tư một đoạn, đèn xanh bắt đầu đếm ngược những giây cuối và chuyển vàng.", "Không cố tăng tốc vượt đèn vàng khi không đủ an toàn.", "intersection", ["Chủ động giảm tốc độ và dừng lại trước vạch dừng nếu chưa đi qua giao lộ.", "Rồ ga phóng nhanh để cố vượt qua trước khi đèn đỏ bật.", "Dừng hẳn ngay giữa ngã tư."], 0, "Giảm tốc độ và dừng đúng vạch khi đèn chuyển vàng giúp tránh va chạm với dòng xe hướng khác.", "Nhường đường tại nút giao – Làm chủ tốc độ khi tín hiệu đèn thay đổi."),
-      makeScenario("THCS-15", "SECONDARY", "Đoạn đường dốc xuống", "Em đang đi xe trên một con dốc khá dài và nghiêng xuống.", "Xuống dốc xe dễ trôi nhanh hơn bình thường.", "slope_road", ["Kiểm soát tốc độ từ đầu dốc, dùng phanh hợp lý và giữ khoảng cách xa hơn với xe trước.", "Thả trôi tự do không cần kiểm soát tốc độ.", "Bóp phanh liên tục khiến má phanh nóng và dễ trượt."], 0, "Khi xuống dốc cần kiểm soát tốc độ sớm, giữ khoảng cách lớn hơn và phanh nhịp nhàng.", "Tốc độ & Khoảng cách – Làm chủ tốc độ khi xuống dốc."),
-      makeScenario("THCS-16", "SECONDARY", "Vượt xe chậm phía trước trên đường hẹp", "Phía trước có một người đi chậm trên đoạn đường hẹp, có xe ngược chiều đang tới gần.", "Chỉ vượt khi đủ tầm nhìn và hoàn toàn an toàn.", "bike_lane", ["Kiên nhẫn đi sau, chỉ vượt khi đường thoáng, đủ tầm nhìn và không ép xe ngược chiều.", "Cố lách vượt lên ngay khi xe ngược chiều đang tới gần.", "Bấm còi/chuông sát tai người phía trước liên tục."], 0, "Vượt xe khi có xe ngược chiều hoặc đường hẹp rất dễ gây đối đầu trực diện.", "Làn đường & Hàng ngang – Chỉ vượt xe khi đảm bảo an toàn."),
-      makeScenario("THCS-17", "SECONDARY", "Đi xe trong khu dân cư giờ cao điểm", "Tan tầm, đường phố đông đúc cả người đi bộ, xe đạp, xe máy và ô tô.", "Tốc độ chậm và sự kiên nhẫn là chìa khóa an toàn.", "street_basic", ["Đi chậm, giữ khoảng cách an toàn, chú ý người đi bộ và xe ra vào ngõ hẻm.", "Len lỏi qua các khe hẹp giữa ô tô để đi nhanh hơn.", "Đi lên vỉa hè để tránh tắc đường."], 0, "Trong giờ cao điểm đông đúc, đi chậm và quan sát ngõ hẻm giúp tránh các pha xuất hiện bất ngờ.", "Tốc độ & Khoảng cách – Giảm tốc độ trong khu vực đông người."),
-      makeScenario("THCS-18", "SECONDARY", "Xe buýt dừng đón khách ở làn trong", "Xe buýt dừng bật đèn cảnh báo đón trả khách ở làn đường phía trước.", "Hành khách có thể bước xuống đường quanh khu vực xe buýt.", "bus_stop", ["Giảm tốc độ, quan sát người xuống xe và giữ khoảng cách an toàn khi đi qua.", "Phóng nhanh áp sát hông xe buýt.", "Bấm còi giục xe buýt chạy nhanh."], 0, "Hành khách xuống xe buýt có thể sang đường bất ngờ; giảm tốc độ giúp em phản ứng kịp thời.", "Điểm mù phương tiện – Cẩn trọng quanh xe buýt dừng đón trả khách."),
-      makeScenario("THCS-19", "SECONDARY", "Đường có công trường đào bới, vật liệu", "Phía trước có khu vực sửa chữa đường với cọc tiêu và vật liệu.", "Tuân thủ hướng dẫn và giữ khoảng cách với rào chắn.", "construction", ["Giảm tốc độ, đi theo làn hướng dẫn an toàn, tránh xa cọc tiêu và vật liệu rơi vãi.", "Đi sát mép hố đào để vượt qua nhanh.", "Không quan sát biển hướng dẫn."], 0, "Khu vực thi công có mặt đường không bằng phẳng và chướng ngại vật nên cần giảm tốc độ.", "Tốc độ & Khoảng cách – Cẩn trọng qua khu vực đang thi công."),
-      makeScenario("THCS-20", "SECONDARY", "Đèn xe hoặc phanh xe gặp trục trặc", "Trước khi đi học, em phát hiện phanh xe ăn kém hoặc đèn chiếu sáng không hoạt động.", "Phương tiện không đảm bảo an toàn kỹ thuật tiềm ẩn rủi ro lớn.", "bike_lane", ["Kiểm tra, sửa chữa hoặc đổi phương tiện an toàn trước khi tham gia giao thông.", "Vẫn đi ra đường và cố gắng dùng chân làm phanh.", "Đi vào ban đêm dù đèn xe đã hỏng."], 0, "Đảm bảo phanh và đèn hoạt động tốt giúp em kiểm soát xe an toàn trong mọi tình huống.", "Tuổi & Phương tiện – Kiểm tra an toàn xe trước khi lưu thông."),
-      makeScenario("THCS-21", "SECONDARY", "Rẽ phải tại ngã tư có đèn đỏ", "Em muốn rẽ phải tại ngã tư khi đèn tín hiệu đang màu đỏ và không có biển cho phép rẽ phải.", "Đèn đỏ yêu cầu dừng lại trừ khi có tín hiệu/biển báo cho phép.", "intersection", ["Dừng lại trước vạch dừng chờ đèn xanh, không tự ý vượt đèn đỏ để rẽ phải.", "Vẫn rẽ phải vì nghĩ rẽ phải thì không cần chờ đèn.", "Đi lên vỉa hè vòng qua góc ngã tư."], 0, "Không có biển/đèn phụ cho phép rẽ phải khi đèn đỏ thì phải dừng chờ tín hiệu xanh.", "Nhường đường tại nút giao – Chấp hành đèn tín hiệu tại ngã tư."),
-      makeScenario("THCS-22", "SECONDARY", "Gió mạnh hoặc bụi mù giảm tầm nhìn", "Trời nổi gió lớn cuốn bụi làm tầm nhìn phía trước bị hạn chế.", "Giảm tốc độ và bảo vệ mắt để không bị mất phương hướng.", "rain_street", ["Giảm tốc độ, tấp vào lề an toàn chờ gió/bụi lắng xuống nếu tầm nhìn quá kém.", "Giữ nguyên tốc độ và cúi gằm
+    <!-- KHUNG PHÂN TÍCH PHÁP LUẬT & KỸ NĂNG -->
+    <div id="feedback-panel" class="hidden fixed bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-16px)] sm:w-[calc(100%-32px)] max-w-3xl z-20 glass-strong rounded-2xl shadow-2xl border border-slate-600/50 overflow-hidden">
+        <div id="fb-header-bg" class="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-white/1
